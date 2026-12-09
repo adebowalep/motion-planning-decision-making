@@ -72,12 +72,17 @@ State BehaviorPlannerFSM::get_closest_waypoint_goal(
 
 double BehaviorPlannerFSM::get_look_ahead_distance(const State& ego_state) {
   auto velocity_mag = utils::magnitude(ego_state.velocity);
-  auto accel_mag = utils::magnitude(ego_state.acceleration);
 
   // TODO-Lookahead: One way to find a reasonable lookahead distance is to find
   // the distance you will need to come to a stop while traveling at speed V and
   // using a comfortable deceleration.
-  auto look_ahead_distance = 1.0;  // <- Fix This
+  // Stopping distance from v^2 = 2 * a * d, using the comfortable
+  // acceleration _max_accel (a positive magnitude). The result is clamped
+  // below, so a slow or stopped car still looks _lookahead_distance_min ahead.
+  double look_ahead_distance = _lookahead_distance_max;
+  if (_max_accel > 0.0) {
+    look_ahead_distance = (velocity_mag * velocity_mag) / (2.0 * _max_accel);
+  }
 
   // LOG(INFO) << "Calculated look_ahead_distance: " << look_ahead_distance;
 
