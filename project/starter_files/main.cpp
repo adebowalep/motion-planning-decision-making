@@ -281,12 +281,17 @@ void path_planner(vector<double>& x_points, vector<double>& y_points, vector<dou
   write_telemetry(rec);
 }
 
-void set_obst(vector<double> x_points, vector<double> y_points, vector<State>& obstacles, bool& obst_flag){
+// yaw_points is optional (older clients do not send it). Missing or mismatched
+// headings fall back to 0 rad, which is the original behaviour.
+void set_obst(vector<double> x_points, vector<double> y_points, vector<double> yaw_points, vector<State>& obstacles, bool& obst_flag){
 
 	for( int i = 0; i < x_points.size(); i++){
 		State obstacle;
 		obstacle.location.x = x_points[i];
 		obstacle.location.y = y_points[i];
+		if( yaw_points.size() == x_points.size() ){
+			obstacle.rotation.yaw = yaw_points[i];
+		}
 		obstacles.push_back(obstacle);  
 	}
 	obst_flag = true;
@@ -322,7 +327,11 @@ int main ()
           if(!have_obst){
           	vector<double> x_obst = data["obst_x"];
           	vector<double> y_obst = data["obst_y"];
-          	set_obst(x_obst, y_obst, obstacles, have_obst);
+          	vector<double> yaw_obst;
+          	if(data.find("obst_yaw") != data.end()){
+          		yaw_obst = data["obst_yaw"].get< vector<double> >();
+          	}
+          	set_obst(x_obst, y_obst, yaw_obst, obstacles, have_obst);
 
           }
 

@@ -70,6 +70,7 @@ spirals_y = []
 spirals_v = []
 obst_x = []
 obst_y = []
+obst_yaw = []  # radians, so the planner can place each obstacle's collision circles
 spiral_idx = []
 last_move_time = -1
 update_cycle = True
@@ -798,7 +799,7 @@ class KeyboardControl(object):
 # ==============================================================================
 
 def SpawnNPC(client, world, args, offset_x, offset_y):
-    global obst_x, obst_y
+    global obst_x, obst_y, obst_yaw
     SpawnActor = carla.command.SpawnActor
     blueprint = client.get_world().get_blueprint_library().filter(args.filter)[5]
     actor_spawn =  carla.Transform()
@@ -809,6 +810,7 @@ def SpawnNPC(client, world, args, offset_x, offset_y):
     actor_spawn.location.y += offset_y * spawn_point.get_right_vector().y
     obst_x.append(actor_spawn.location.x)
     obst_y.append(actor_spawn.location.y)
+    obst_yaw.append(math.radians(actor_spawn.rotation.yaw))
 
 
     return SpawnActor(blueprint, actor_spawn)
@@ -853,7 +855,7 @@ def game_loop(args):
         tele_open()
         tele('meta', carla_client=client.get_client_version(),
              carla_server=client.get_server_version(), map=world.map.name,
-             obstacles=[{'x': a, 'y': b} for a, b in zip(obst_x, obst_y)],
+             obstacles=[{'x': a, 'y': b, 'yaw': c} for a, b, c in zip(obst_x, obst_y, obst_yaw)],
              player_extent=[world.player.bounding_box.extent.x, world.player.bounding_box.extent.y],
              obstacle_extents=[[a.bounding_box.extent.x, a.bounding_box.extent.y]
                                for a in client.get_world().get_actors(vehicles_list)],
@@ -886,7 +888,7 @@ def game_loop(args):
                 waypoint_x, waypoint_y, waypoint_t, waypoint_j = world.get_waypoint(x_points[-1], y_points[-1])
     
                 _tele_t_send = time.time()
-                ws.send(json.dumps({'traj_x': x_points, 'traj_y': y_points, 'traj_v': v_points ,'yaw': yaw, "velocity": velocity, 'time': sim_time, 'waypoint_x': waypoint_x, 'waypoint_y': waypoint_y, 'waypoint_t': waypoint_t, 'waypoint_j': waypoint_j, 'tl_state': _tl_state, 'obst_x': obst_x, 'obst_y': obst_y } ))
+                ws.send(json.dumps({'traj_x': x_points, 'traj_y': y_points, 'traj_v': v_points ,'yaw': yaw, "velocity": velocity, 'time': sim_time, 'waypoint_x': waypoint_x, 'waypoint_y': waypoint_y, 'waypoint_t': waypoint_t, 'waypoint_j': waypoint_j, 'tl_state': _tl_state, 'obst_x': obst_x, 'obst_y': obst_y, 'obst_yaw': obst_yaw } ))
                
             
             clock.tick_busy_loop(60)
