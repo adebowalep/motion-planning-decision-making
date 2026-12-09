@@ -284,16 +284,3 @@ upgrade it. `tools/vm.sh stop` stops CARLA and the planner.
 | `reports/` | raw CARLA telemetry and the environment snapshot |
 | `docs/` | evaluation, rubric, investigation, architecture, attribution, audit, review |
 | `docs/evidence`, `evidence-raw/` | screenshots and the first run's recording (on `main`) |
-
-## Attribution, ownership and AI assistance
-
-The planning framework, simulator client and project brief are Udacity's. The
-completed `TODO`s, the fixes above, the tests, tools and documentation are the
-work of the repository owner, Suleiman Adebowale Ojo, who also ran everything on
-the Udacity VM and decides what is published. An AI coding assistant (Claude,
-via Claude Code) helped write code, tests and documents; commits are authored by
-the owner and the assistant is not a contributor. Every simulator number here
-was measured on the VM; the documents say which results are measured, surrogate
-or analytical. Licence and third-party details: [ATTRIBUTION.md](docs/ATTRIBUTION.md).
-Assessment of the portfolio value and open risks:
-[PORTFOLIO_REVIEW.md](docs/PORTFOLIO_REVIEW.md).
