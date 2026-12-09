@@ -165,18 +165,45 @@ on a straight road, calling the real `path_planner()`):
 
 ## 9. Simulator evidence
 
-**Not yet collected.** The project has not been compiled against real CARLA or
-run on the VM. Add screenshots of an avoidance, a stop and normal lane following
-to `docs/` after running.
+One full run on the Udacity VM (CARLA 0.9.9.x, build from this repository).
+Screen recording: branch [`evidence`](https://github.com/adebowalep/motion-planning-decision-making/tree/evidence/evidence-raw)
+(`run.webm`, 73 MB, 200 s, plus 54 screenshots and the console log). It is kept
+off `main` so the code history stays small.
+
+| Screenshot | What it shows |
+|---|---|
+| ![](docs/evidence/01_decel_to_stop.png) | `DECEL TO STOP` approaching junction 563 at 1 m/s, 4 of 4 paths valid |
+| ![](docs/evidence/02_avoidance_paths.png) | `FOLLOW LANE` with parked cars ahead: red paths collide, blue and green are free (3 / 7 valid) |
+| ![](docs/evidence/03_stopped.png) | `STOPPED` at junction 545, 0 m/s, at 0:08:16 |
+| ![](docs/evidence/04_after_turn_7_of_7.png) | `FOLLOW LANE` again after the turn, 7 of 7 paths valid, no collision |
+
+Observed in that run (read from the HUD and the recording, not inferred):
+
+- Followed the lane and passed the three parked cars with the collision field empty.
+- Stopped at two junctions (563 and 545), as the surrogate predicted. At 545 the
+  HUD shows `STOPPED` at 0:08:16 and `FOLLOW LANE` at 0:08:20. Screenshots are
+  3 to 4 s apart, so this brackets the hold but does not measure it to the
+  second. The 5 s value rests on the unit test (5.01 s) rather than this run.
+- Completed the right turn after the second stop with all 7 paths valid.
+- The console log contains no "holding position" message.
+
+Not measured: exact stop duration in the simulator, and distance to the real
+stop line (the stop point is the 8 m waypoint, see limitations). The avoidance
+crossed lane lines (the HUD reported "Crossed line Broken/Solid"): the planner
+avoids obstacles, it does not obey lane rules.
 
 VM checklist:
 
-- [ ] `tools/vm.sh build` finishes without errors
-- [ ] Car follows the lane centre when clear (green path in the middle)
-- [ ] Passes all three parked cars without touching (red = colliding paths)
-- [ ] Stops at each intersection for 5 s, then continues
-- [ ] Does not stop twice for the same intersection
-- [ ] Terminal shows no repeated "holding position" messages
+- [x] `tools/vm.sh build` finishes without errors
+- [x] Car follows the lane centre when clear
+- [x] Passes all three parked cars without touching
+- [x] Stops at each intersection, then continues (hold time bracketed, not timed)
+- [x] Does not stop twice for the same intersection
+- [x] Terminal shows no repeated "holding position" messages (after the heading fix)
+
+The run ended with the chase camera inside a brick wall after the turn. The
+HUD still showed speed 3 m/s, 7 / 7 paths and an empty collision field, so this
+is the camera clipping, not the car hitting the wall.
 
 ## 10. Fixes beyond the TODOs
 
@@ -184,6 +211,9 @@ VM checklist:
 |---|---|
 | All paths colliding → `spirals_x[-1]`, undefined behaviour | hold position (`main.cpp`) |
 | First cycle ignored the car's heading (assumed 0 rad) | use reported heading (`main.cpp`) |
+| Planner started from the car's heading, but planning starts at the end of the buffer: 0 of 7 spirals after a stop in a turn (11 "No spirals" in the first run) | heading taken from the last two buffered points (`main.cpp`, regression test `test_heading_mid_turn`) |
+| CARLA call timed out at 2 s while spawning vehicles | `client.set_timeout(30.0)` (`simulatorAPI.py`) |
+| Drawing the spiral debug lines crashed the client with `IndexError` when the spiral list changed mid-draw | draw from a snapshot (`simulatorAPI.py`) |
 | Repeated points → division by zero in Python | guard (`simulatorAPI.py`, one line) |
 | Short stopping path: wrong sign gave all-zero speeds | rewritten `decelerate_trajectory` |
 | Zero start speed gave infinite timestamps | same rewrite |
@@ -204,7 +234,7 @@ VM checklist:
 
 ## Rubric mapping
 
-"Local" means checked by the tests above; every row still needs the VM run.
+"Local" means checked by the tests above. Section 9 records the VM run; it supports the behaviour rows (stop, resume, avoidance) but did not measure each number separately.
 
 | Criterion | Implementation | Local evidence | Status |
 |---|---|---|---|
