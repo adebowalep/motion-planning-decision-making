@@ -166,9 +166,8 @@ on a straight road, calling the real `path_planner()`):
 ## 9. Simulator evidence
 
 One full run on the Udacity VM (CARLA 0.9.9.x, build from this repository).
-Screen recording: branch [`evidence`](https://github.com/adebowalep/motion-planning-decision-making/tree/evidence/evidence-raw)
-(`run.webm`, 73 MB, 200 s, plus 54 screenshots and the console log). It is kept
-off `main` so the code history stays small.
+Screen recording: [`evidence-raw/run.webm`](evidence-raw/run.webm) (73 MB, 200 s),
+with 54 raw screenshots and the console log in the same folder.
 
 | Screenshot | What it shows |
 |---|---|
