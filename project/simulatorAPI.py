@@ -60,6 +60,7 @@ import re
 import weakref
 import asyncio
 import json
+import time
 from websocket import create_connection
 
 way_points = []
@@ -93,6 +94,34 @@ _view_yaw = 0
 _view_yaw_change = 0
 _view_pitch = 0
 _view_pitch_change = 0
+
+
+# -- Telemetry (optional) -------------------------------------------------------
+# Set TELEMETRY_DIR to write client.jsonl there: one JSON object per line, each
+# with t_wall (epoch seconds) and t_sim (simulation seconds since the run
+# started). Off by default, so the course behaviour is unchanged.
+_tele_file = None
+_tele_t_sim = 0.0
+_tele_t_send = None
+
+
+def tele(kind, **fields):
+    global _tele_file
+    if _tele_file is None:
+        return
+    rec = {'kind': kind, 't_wall': time.time(), 't_sim': _tele_t_sim}
+    rec.update(fields)
+    _tele_file.write(json.dumps(rec) + '\n')
+    _tele_file.flush()
+
+
+def tele_open():
+    global _tele_file
+    d = os.environ.get('TELEMETRY_DIR')
+    if d and _tele_file is None:
+        os.makedirs(d, exist_ok=True)
+        _tele_file = open(os.path.join(d, 'client.jsonl'), 'a')
+
 
 ws=create_connection("ws://localhost:4567")
        
@@ -600,6 +629,8 @@ class CollisionSensor(object):
         impulse = event.normal_impulse
         intensity = math.sqrt(impulse.x**2 + impulse.y**2 + impulse.z**2)
         self.history.append((event.frame, intensity))
+        tele('collision', other=actor_type, other_id=event.other_actor.id,
+             intensity=intensity, frame=event.frame)
         if len(self.history) > 4000:
             self.history.pop(0)
 
@@ -630,6 +661,7 @@ class LaneInvasionSensor(object):
         lane_types = set(x.type for x in event.crossed_lane_markings)
         text = ['%r' % str(x).split()[-1] for x in lane_types]
         self.hud.notification('Crossed line %s' % ' and '.join(text))
+        tele('lane_invasion', markings=sorted(text), frame=event.frame)
 
 # ==============================================================================
 # -- CameraManager -------------------------------------------------------------
@@ -783,7 +815,7 @@ def SpawnNPC(client, world, args, offset_x, offset_y):
 
 @asyncio.coroutine
 def game_loop(args):
-    global update_cycle
+    global update_cycle, _tele_t_sim, _tele_t_send
     pygame.init()
     pygame.font.init()
     world = None
@@ -818,7 +850,16 @@ def game_loop(args):
                 vehicles_list.append(response.actor_id)
 
         start_time = world.hud.simulation_time
-        
+        tele_open()
+        tele('meta', carla_client=client.get_client_version(),
+             carla_server=client.get_server_version(), map=world.map.name,
+             obstacles=[{'x': a, 'y': b} for a, b in zip(obst_x, obst_y)],
+             player_extent=[world.player.bounding_box.extent.x, world.player.bounding_box.extent.y],
+             obstacle_extents=[[a.bounding_box.extent.x, a.bounding_box.extent.y]
+                               for a in client.get_world().get_actors(vehicles_list)],
+             player_start={'x': world.player.get_transform().location.x,
+                           'y': world.player.get_transform().location.y})
+
         while True:
             yield from asyncio.sleep(0.01) # check if any data from the websocket
 
@@ -832,7 +873,8 @@ def game_loop(args):
 
             
             sim_time = world.hud.simulation_time-start_time
-            
+            _tele_t_sim = sim_time
+
             if update_cycle and (len(way_points) < _update_point_thresh):
                 
                 update_cycle = False
@@ -843,6 +885,7 @@ def game_loop(args):
                 yaw = way_points[0].rotation.yaw * math.pi / 180
                 waypoint_x, waypoint_y, waypoint_t, waypoint_j = world.get_waypoint(x_points[-1], y_points[-1])
     
+                _tele_t_send = time.time()
                 ws.send(json.dumps({'traj_x': x_points, 'traj_y': y_points, 'traj_v': v_points ,'yaw': yaw, "velocity": velocity, 'time': sim_time, 'waypoint_x': waypoint_x, 'waypoint_y': waypoint_y, 'waypoint_t': waypoint_t, 'waypoint_j': waypoint_j, 'tl_state': _tl_state, 'obst_x': obst_x, 'obst_y': obst_y } ))
                
             
@@ -850,6 +893,16 @@ def game_loop(args):
             world.tick(clock)
             
             world.move(sim_time)
+            if _tele_file is not None:
+                loc = world.player.get_transform().location
+                tele('frame', x=loc.x, y=loc.y,
+                     v_cmd=v_points[0] if v_points else 0.0,
+                     maneuver=_active_maneuver, junction=_prev_junction_id,
+                     n_spirals=len(spirals_x),
+                     n_colliding=max(len(spiral_idx) - 1, 0),
+                     buffer=len(way_points), tl=_tl_state,
+                     obst_dist=min([math.hypot(loc.x - a, loc.y - b)
+                                    for a, b in zip(obst_x, obst_y)] or [None]))
             world.render(display)
             pygame.display.flip()
 
@@ -870,9 +923,11 @@ def game_loop(args):
 
 
 def get_data():
-    global way_points, v_points, update_cycle, spirals_x, spirals_y, spirals_v, spiral_idx, _active_maneuver
+    global way_points, v_points, update_cycle, spirals_x, spirals_y, spirals_v, spiral_idx, _active_maneuver, _tele_t_send
     data = ws.recv() # blocking call, thats why we use asyncio
     data = json.loads(str(data))
+    if _tele_t_send is not None:
+        tele('plan_rtt', ms=(time.time() - _tele_t_send) * 1000.0)
     dist_thresh = 0.1
     closest_dist = 1000
     start_index = 0

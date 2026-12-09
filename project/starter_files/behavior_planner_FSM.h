@@ -89,4 +89,13 @@ class BehaviorPlannerFSM {
                          string tl_state);
 
   Maneuver get_active_maneuver() { return _active_maneuver; };
+
+  // Wall-clock seconds since STOPPED was entered, or -1 when not stopped.
+  // Read-only; used for telemetry.
+  double seconds_in_stopped() const {
+    if (_active_maneuver != STOPPED) return -1.0;
+    return std::chrono::duration<double>(
+               std::chrono::high_resolution_clock::now() - _start_stop_time)
+        .count();
+  }
 };

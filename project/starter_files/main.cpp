@@ -13,6 +13,8 @@
 #include <array>
 #include <cfloat>
 #include <chrono>
+#include <cstdlib>
+#include <fstream>
 #include <cmath>
 #include <iostream>
 #include <random>
@@ -81,6 +83,34 @@ MotionPlanner motion_planner(P_NUM_PATHS, P_GOAL_OFFSET, P_ERR_TOLERANCE);
 bool have_obst = false;
 vector<State> obstacles;
 
+// ---------------------------------------------------------------------------
+// Optional telemetry. Set PLANNER_TELEMETRY=/path/planner.jsonl to append one
+// JSON object per planning cycle. Off by default; no effect on planning.
+// t_wall is epoch seconds, so it can be joined with the client's client.jsonl.
+// ---------------------------------------------------------------------------
+double g_sim_time = 0.0;
+string g_hold_reason = "none";
+int g_goals = 0;
+int g_spirals = 0;
+double g_goal_dist = -1.0;
+double g_goal_x = 0.0, g_goal_y = 0.0;
+
+void write_telemetry(const json& rec){
+  static ofstream out;
+  static bool tried = false;
+  if(!tried){
+    tried = true;
+    const char* path = std::getenv("PLANNER_TELEMETRY");
+    if(path != nullptr && path[0] != '\0'){
+      out.open(path, ios::app);
+    }
+  }
+  if(out.is_open()){
+    out << rec.dump() << '\n';
+    out.flush();
+  }
+}
+
 // Repeat the last point with zero speed, so the car waits at the end of the
 // trajectory it already has.
 void hold_position(vector<double>& x_points, vector<double>& y_points, vector<double>& v_points){
@@ -94,7 +124,7 @@ void hold_position(vector<double>& x_points, vector<double>& y_points, vector<do
   }
 }
 
-void path_planner(vector<double>& x_points, vector<double>& y_points, vector<double>& v_points, double yaw, double velocity, State goal, bool is_junction, string tl_state, vector< vector<double> >& spirals_x, vector< vector<double> >& spirals_y, vector< vector<double> >& spirals_v, vector<int>& best_spirals){
+void path_planner_impl(vector<double>& x_points, vector<double>& y_points, vector<double>& v_points, double yaw, double velocity, State goal, bool is_junction, string tl_state, vector< vector<double> >& spirals_x, vector< vector<double> >& spirals_y, vector< vector<double> >& spirals_v, vector<int>& best_spirals){
 
   State ego_state;
 
@@ -120,16 +150,22 @@ void path_planner(vector<double>& x_points, vector<double>& y_points, vector<dou
   Maneuver behavior = behavior_planner.get_active_maneuver();
 
   goal = behavior_planner.state_transition(ego_state, goal, is_junction, tl_state);
+  g_goal_x = goal.location.x;
+  g_goal_y = goal.location.y;
+  g_goal_dist = utils::distance(ego_state.location.x, ego_state.location.y, goal.location.x, goal.location.y);
 
   if(behavior == STOPPED){
 
+  	g_hold_reason = "stopped";
   	hold_position(x_points, y_points, v_points);
   	return;
   }
 
   auto goal_set = motion_planner.generate_offset_goals(goal);
+  g_goals = static_cast<int>(goal_set.size());
 
   auto spirals = motion_planner.generate_spirals(ego_state, goal_set);
+  g_spirals = static_cast<int>(spirals.size());
 
   auto desired_speed = utils::magnitude(goal.velocity);
 
@@ -137,6 +173,7 @@ void path_planner(vector<double>& x_points, vector<double>& y_points, vector<dou
 
   if(spirals.size() == 0){
   	cout << "Error: No spirals generated, holding position" << endl;
+  	g_hold_reason = "no_spirals";
   	hold_position(x_points, y_points, v_points);
   	return;
   }
@@ -169,6 +206,7 @@ void path_planner(vector<double>& x_points, vector<double>& y_points, vector<dou
   // visualiser reads best_spirals[-1], so send no spirals either.
   if(best_spirals.empty()){
   	cout << "All spirals collide, holding position" << endl;
+  	g_hold_reason = "all_collide";
   	spirals_x.clear();
   	spirals_y.clear();
   	spirals_v.clear();
@@ -191,6 +229,56 @@ void path_planner(vector<double>& x_points, vector<double>& y_points, vector<dou
   }
 
 
+}
+
+
+void path_planner(vector<double>& x_points, vector<double>& y_points, vector<double>& v_points, double yaw, double velocity, State goal, bool is_junction, string tl_state, vector< vector<double> >& spirals_x, vector< vector<double> >& spirals_y, vector< vector<double> >& spirals_v, vector<int>& best_spirals){
+
+  g_hold_reason = "none";
+  g_goals = 0;
+  g_spirals = 0;
+  g_goal_dist = -1.0;
+
+  const int buffer_in = static_cast<int>(x_points.size());
+  const Maneuver before = behavior_planner.get_active_maneuver();
+  const double ego_x = x_points.empty() ? 0.0 : x_points.back();
+  const double ego_y = y_points.empty() ? 0.0 : y_points.back();
+  auto t0 = chrono::steady_clock::now();
+
+  path_planner_impl(x_points, y_points, v_points, yaw, velocity, goal, is_junction, tl_state, spirals_x, spirals_y, spirals_v, best_spirals);
+
+  double latency_ms = chrono::duration<double, milli>(chrono::steady_clock::now() - t0).count();
+
+  double min_obst = -1.0;
+  for(const auto& o : obstacles){
+    double d = utils::distance(ego_x, ego_y, o.location.x, o.location.y);
+    if(min_obst < 0.0 || d < min_obst) min_obst = d;
+  }
+
+  json rec;
+  rec["t_wall"] = chrono::duration<double>(chrono::system_clock::now().time_since_epoch()).count();
+  rec["t_sim"] = g_sim_time;
+  rec["maneuver_before"] = static_cast<int>(before);
+  rec["maneuver_after"] = static_cast<int>(behavior_planner.get_active_maneuver());
+  rec["stopped_for_s"] = behavior_planner.seconds_in_stopped();
+  rec["is_junction"] = is_junction;
+  rec["tl_state"] = tl_state;
+  rec["ego_x"] = ego_x;
+  rec["ego_y"] = ego_y;
+  rec["goal_x"] = g_goal_x;
+  rec["goal_y"] = g_goal_y;
+  rec["dist_to_goal"] = g_goal_dist;
+  rec["candidates"] = g_goals;
+  rec["spirals_generated"] = g_spirals;
+  rec["spirals_colliding"] = best_spirals.empty() ? g_spirals : static_cast<int>(best_spirals.size()) - 1;
+  rec["spirals_free"] = best_spirals.empty() ? 0 : g_spirals - (static_cast<int>(best_spirals.size()) - 1);
+  rec["selected"] = best_spirals.empty() ? -1 : best_spirals.back();
+  rec["hold"] = g_hold_reason;
+  rec["latency_ms"] = latency_ms;
+  rec["min_obstacle_center_dist"] = min_obst;
+  rec["buffer_in"] = buffer_in;
+  rec["buffer_out"] = static_cast<int>(x_points.size());
+  write_telemetry(rec);
 }
 
 void set_obst(vector<double> x_points, vector<double> y_points, vector<State>& obstacles, bool& obst_flag){
@@ -224,6 +312,7 @@ int main ()
           double yaw = data["yaw"];
           double velocity = data["velocity"];
           double sim_time = data["time"];
+          g_sim_time = sim_time;
           double waypoint_x = data["waypoint_x"];
           double waypoint_y = data["waypoint_y"];
           double waypoint_t = data["waypoint_t"];
