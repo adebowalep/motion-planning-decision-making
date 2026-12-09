@@ -25,7 +25,7 @@
 #define P_SPEED_LIMIT 3.0              // m/s
 #define P_STOP_LINE_BUFFER 0.5         // m
 #define P_STOP_THRESHOLD_SPEED 0.02    // m/s
-#define P_REQ_STOPPED_TIME 1.0         // secs
+#define P_REQ_STOPPED_TIME 5.0         // secs (wall clock)
 #define P_LEAD_VEHICLE_LOOKAHEAD 20.0  // m
 #define P_REACTION_TIME 0.25           // secs
 #define P_NUM_POINTS_IN_SPIRAL 20      // Num of points in the spiral
