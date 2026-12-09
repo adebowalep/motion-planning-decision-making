@@ -285,6 +285,29 @@ static void test_fallback() {
   obstacles.clear();
 }
 
+static void test_heading_mid_turn() {
+  section("main.cpp: stationary car, buffered path already turning");
+  // Buffered path: right-hand arc of radius 10 m, ending in duplicate hold
+  // points. The car (reported yaw 0) is still at its start.
+  const double R = 10.0;
+  std::vector<double> x, y, v;
+  for (int i = 0; i <= 10; ++i) {
+    const double phi = 0.1 * i;
+    x.push_back(R * std::sin(phi)); y.push_back(-R * (1 - std::cos(phi)));
+    v.push_back(0.0);
+  }
+  for (int i = 0; i < 3; ++i) {
+    x.push_back(x.back()); y.push_back(y.back()); v.push_back(0.0);
+  }
+  std::vector<std::vector<double>> sx, sy, sv;
+  std::vector<int> best;
+  State goal = make_state(R * std::sin(1.5), -R * (1 - std::cos(1.5)), -1.5);
+  obstacles.clear();
+  path_planner(x, y, v, 0.0, 0.0, goal, false, "none", sx, sy, sv, best);
+  CHECK_TRUE(sx.size() >= 4);
+  CHECK_TRUE(!best.empty());
+}
+
 int main() {
   test_lookahead();
   test_fsm();
@@ -295,6 +318,7 @@ int main() {
   test_collision_and_cost();
   test_selection();
   test_fallback();
+  test_heading_mid_turn();
   std::printf("\n%d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }

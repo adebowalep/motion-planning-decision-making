@@ -101,19 +101,20 @@ void path_planner(vector<double>& x_points, vector<double>& y_points, vector<dou
   ego_state.location.x = x_points[x_points.size()-1];
   ego_state.location.y = y_points[y_points.size()-1];
   ego_state.velocity.x = velocity;
-  // With a single point there is no direction to measure, so start from the
-  // car's reported heading (otherwise it defaults to 0 rad).
+  // Planning starts at the END of the buffered path, so take the heading there:
+  // from the last point to the nearest earlier point that is not on top of it.
+  // The car's reported heading belongs to the start of the buffer and is only
+  // used when the buffer gives no direction (one point, or all identical).
   ego_state.rotation.yaw = yaw;
-  
+
   if( x_points.size() > 1 ){
-  	ego_state.rotation.yaw = angle_between_points(x_points[x_points.size()-2], y_points[y_points.size()-2], x_points[x_points.size()-1], y_points[y_points.size()-1]);
-  	ego_state.velocity.x = v_points[v_points.size()-1];	
-  	// Two identical points give no direction, so use the reported heading.
-  	bool same_point = utils::distance(x_points[x_points.size()-2], y_points[y_points.size()-2],
-  	                                  x_points[x_points.size()-1], y_points[y_points.size()-1]) < 1e-3;
-  	if(velocity < 0.01 || same_point)
-  		ego_state.rotation.yaw = yaw;
-  	
+  	ego_state.velocity.x = v_points[v_points.size()-1];
+  	for(int i = static_cast<int>(x_points.size())-2; i >= 0; i--){
+  		if(utils::distance(x_points[i], y_points[i], x_points.back(), y_points.back()) > 1e-3){
+  			ego_state.rotation.yaw = angle_between_points(x_points[i], y_points[i], x_points.back(), y_points.back());
+  			break;
+  		}
+  	}
   }
 
   Maneuver behavior = behavior_planner.get_active_maneuver();
