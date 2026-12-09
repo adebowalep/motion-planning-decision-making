@@ -7,7 +7,10 @@ src="${PLANNER_SRC:-$here/../project/starter_files}"
 build="$(mktemp -d)"
 trap 'rm -rf "$build"' EXIT
 CXX="${CXX:-c++}"
-flags=(-std=c++14 -O2 -Wall -Wextra -I"$here/stubs" -I"$src" -isystem "$src/eigen-3.3.7")
+# -include cstdint: the starter's spiral_base.h uses std::uint32_t without including
+# <cstdint>; newer g++ (13, used by GitHub runners) no longer pulls it in indirectly.
+# Forcing the include here avoids editing the Udacity file.
+flags=(-std=c++14 -O2 -Wall -Wextra -include cstdint -I"$here/stubs" -I"$src" -isystem "$src/eigen-3.3.7")
 
 for f in behavior_planner_FSM motion_planner cubic_spiral spiral_base integral \
          spiral_equations cost_functions utils velocity_profile_generator; do
