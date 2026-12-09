@@ -1,0 +1,402 @@
+{
+  "run_dir": "reports/carla/run2",
+  "meta": {
+    "kind": "meta",
+    "t_wall": 1796791013.011484,
+    "t_sim": 0.0,
+    "carla_client": "baf43b07",
+    "carla_server": "baf43b07",
+    "map": "Town03",
+    "obstacles": [
+      {
+        "x": 95.51324462890625,
+        "y": 9.308255195617676,
+        "yaw": 0.014936929862576269
+      },
+      {
+        "x": 130.50933837890625,
+        "y": 3.308924674987793,
+        "yaw": 0.014936929862576269
+      },
+      {
+        "x": 175.5043182373047,
+        "y": 6.308589935302734,
+        "yaw": 0.014936929862576269
+      }
+    ],
+    "player_extent": [
+      2.2691667079925537,
+      1.0005652904510498
+    ],
+    "obstacle_extents": [
+      [
+        1.9010963439941406,
+        0.9870172142982483
+      ],
+      [
+        1.9010963439941406,
+        0.9870172142982483
+      ],
+      [
+        1.9010963439941406,
+        0.9870172142982483
+      ]
+    ],
+    "player_start": {
+      "x": 65.51659393310547,
+      "y": 7.80842399597168
+    }
+  },
+  "planner": {
+    "cycles": 635,
+    "cycles_that_planned_paths": 526,
+    "candidates_per_cycle": [
+      7
+    ],
+    "spirals_generated_min_mean_max": [
+      0,
+      5.817490494296578,
+      7
+    ],
+    "cycles_with_a_colliding_candidate": 26,
+    "max_colliding_candidates_in_a_cycle": 5,
+    "min_collision_free_candidates_in_a_cycle": 0,
+    "hold_reasons": {
+      "none": 456,
+      "stopped": 109,
+      "no_spirals": 70
+    },
+    "compute_latency_ms": {
+      "mean": 0.17896680157480316,
+      "p95": 0.297831,
+      "max": 1.186364
+    },
+    "client_round_trip_ms": {
+      "mean": 3.4469405497152974,
+      "p95": 7.561683654785156,
+      "max": 18.138885498046875
+    }
+  },
+  "stops": [
+    {
+      "decel_entry": {
+        "t_wall": 1796791013.02456,
+        "t_sim": 0.105856150388718
+      },
+      "stop_goal": {
+        "x": 73.020378112793,
+        "y": 7.61145544052124
+      },
+      "stopped_entry": {
+        "t_wall": 1796791013.30877,
+        "t_sim": 0.37296611443162,
+        "dist_to_stop_goal_m": 0.403779206550239
+      },
+      "timer_starts": 1,
+      "last_timer_reading_s": -1.0,
+      "resume": {
+        "t_wall": 1796791018.40077,
+        "t_sim": 5.47191020846367,
+        "to": "FOLLOW_LANE"
+      },
+      "timer_monotonic": false,
+      "timer_updates": 16,
+      "planner_hold_wall_s": 5.0920000076293945,
+      "planner_hold_sim_s": 5.09894409403205,
+      "decel_to_resume_wall_s": 5.37620997428894,
+      "car_at_rest": {
+        "x": 72.70162963867188,
+        "y": 7.607725620269775,
+        "wall_s": 3.702820062637329,
+        "sim_s": 3.703404664993286,
+        "junction": 257
+      },
+      "car_distance_from_planner_stop_goal_m": 0.31877029553214636
+    },
+    {
+      "decel_entry": {
+        "t_wall": 1796791049.82084,
+        "t_sim": 36.8795111738145
+      },
+      "stop_goal": {
+        "x": 142.314605712891,
+        "y": 8.64654445648193
+      },
+      "stopped_entry": {
+        "t_wall": 1796791058.59427,
+        "t_sim": 45.6507666669786,
+        "dist_to_stop_goal_m": 0.708131183512371
+      },
+      "timer_starts": 1,
+      "last_timer_reading_s": -1.0,
+      "resume": {
+        "t_wall": 1796791063.88176,
+        "t_sim": 50.9490769803524,
+        "to": "FOLLOW_LANE"
+      },
+      "timer_monotonic": false,
+      "timer_updates": 18,
+      "planner_hold_wall_s": 5.287489891052246,
+      "planner_hold_sim_s": 5.298310313373804,
+      "decel_to_resume_wall_s": 14.060920000076294,
+      "car_at_rest": {
+        "x": 141.75526428222656,
+        "y": 8.644556045532227,
+        "wall_s": 4.063494920730591,
+        "sim_s": 4.114095397293568,
+        "junction": 563
+      },
+      "car_distance_from_planner_stop_goal_m": 0.559344964968702
+    },
+    {
+      "decel_entry": {
+        "t_wall": 1796791097.87488,
+        "t_sim": 84.9435033462942
+      },
+      "stop_goal": {
+        "x": 226.701721191406,
+        "y": 9.90460109710693
+      },
+      "stopped_entry": {
+        "t_wall": 1796791105.71105,
+        "t_sim": 92.7773196771741,
+        "dist_to_stop_goal_m": 0.704573970687528
+      },
+      "timer_starts": 1,
+      "last_timer_reading_s": -1.0,
+      "resume": {
+        "t_wall": 1796791110.99622,
+        "t_sim": 98.0685295499861,
+        "to": "FOLLOW_LANE"
+      },
+      "timer_monotonic": false,
+      "timer_updates": 18,
+      "planner_hold_wall_s": 5.285170078277588,
+      "planner_hold_sim_s": 5.29120987281199,
+      "decel_to_resume_wall_s": 13.121340036392212,
+      "car_at_rest": {
+        "x": 226.14564514160156,
+        "y": 9.891098976135254,
+        "wall_s": 3.91288423538208,
+        "sim_s": 3.981962651014328,
+        "junction": 545
+      },
+      "car_distance_from_planner_stop_goal_m": 0.5562399486164533
+    },
+    {
+      "decel_entry": {
+        "t_wall": 1796791129.52416,
+        "t_sim": 116.57549784705
+      },
+      "stop_goal": {
+        "x": 230.392501831055,
+        "y": 50.3833122253418
+      },
+      "stopped_entry": {
+        "t_wall": 1796791138.26512,
+        "t_sim": 125.327939555049,
+        "dist_to_stop_goal_m": 0.705469711939432
+      },
+      "timer_starts": 1,
+      "last_timer_reading_s": -1.0,
+      "resume": {
+        "t_wall": 1796791143.51599,
+        "t_sim": 130.589218750596,
+        "to": "FOLLOW_LANE"
+      },
+      "timer_monotonic": false,
+      "timer_updates": 18,
+      "planner_hold_wall_s": 5.250869989395142,
+      "planner_hold_sim_s": 5.26127919554699,
+      "decel_to_resume_wall_s": 13.991830110549927,
+      "car_at_rest": {
+        "x": 230.40606689453125,
+        "y": 49.82652282714844,
+        "wall_s": 3.9166550636291504,
+        "sim_s": 3.9307123720645905,
+        "junction": 702
+      },
+      "car_distance_from_planner_stop_goal_m": 0.5569546165421722
+    },
+    {
+      "decel_entry": {
+        "t_wall": 1796791322.14346,
+        "t_sim": 309.212633486837
+      },
+      "stop_goal": {
+        "x": 10.1037368774414,
+        "y": 193.505844116211
+      },
+      "stopped_entry": {
+        "t_wall": 1796791333.76122,
+        "t_sim": 320.827026728541,
+        "dist_to_stop_goal_m": 0.705409614424032
+      },
+      "timer_starts": 1,
+      "last_timer_reading_s": -1.0,
+      "resume": {
+        "t_wall": 1796791339.12119,
+        "t_sim": 326.184824053198,
+        "to": "FOLLOW_LANE"
+      },
+      "timer_monotonic": false,
+      "timer_updates": 14,
+      "planner_hold_wall_s": 5.3599700927734375,
+      "planner_hold_sim_s": 5.357797324656985,
+      "decel_to_resume_wall_s": 16.97773003578186,
+      "car_at_rest": {
+        "x": 10.660614013671875,
+        "y": 193.50022888183594,
+        "wall_s": 3.667971134185791,
+        "sim_s": 3.6421408504247665,
+        "junction": 94
+      },
+      "car_distance_from_planner_stop_goal_m": 0.5569054459361507
+    },
+    {
+      "decel_entry": {
+        "t_wall": 1796791375.19523,
+        "t_sim": 362.254834320396
+      },
+      "stop_goal": {
+        "x": -49.0744018554688,
+        "y": 192.765563964844
+      },
+      "stopped_entry": {
+        "t_wall": 1796791383.66556,
+        "t_sim": 370.725603509694,
+        "dist_to_stop_goal_m": 0.672098110313715
+      },
+      "timer_starts": 1,
+      "last_timer_reading_s": -1.0,
+      "resume": {
+        "t_wall": 1796791388.69991,
+        "t_sim": 375.765570554882,
+        "to": "FOLLOW_LANE"
+      },
+      "timer_monotonic": false,
+      "timer_updates": 12,
+      "planner_hold_wall_s": 5.0343499183654785,
+      "planner_hold_sim_s": 5.039967045188007,
+      "decel_to_resume_wall_s": 13.504679918289185,
+      "car_at_rest": {
+        "x": -48.56758499145508,
+        "y": 192.92279052734375,
+        "wall_s": 3.2057836055755615,
+        "sim_s": 3.203479990363121,
+        "junction": 515
+      },
+      "car_distance_from_planner_stop_goal_m": 0.530644443675979
+    },
+    {
+      "decel_entry": {
+        "t_wall": 1796791422.50113,
+        "t_sim": 409.565002854913
+      },
+      "stop_goal": {
+        "x": -74.6450576782227,
+        "y": 144.272476196289
+      },
+      "stopped_entry": {
+        "t_wall": 1796791434.60805,
+        "t_sim": 421.678861249238,
+        "dist_to_stop_goal_m": 0.705694991079872
+      },
+      "timer_starts": 1,
+      "last_timer_reading_s": -1.0,
+      "resume": {
+        "t_wall": 1796791440.01267,
+        "t_sim": 427.080547716469,
+        "to": "FOLLOW_LANE"
+      },
+      "timer_monotonic": false,
+      "timer_updates": 13,
+      "planner_hold_wall_s": 5.404619932174683,
+      "planner_hold_sim_s": 5.401686467231002,
+      "decel_to_resume_wall_s": 17.511539936065674,
+      "car_at_rest": {
+        "x": -74.63694763183594,
+        "y": 144.82955932617188,
+        "wall_s": 3.6295344829559326,
+        "sim_s": 3.629633478820324,
+        "junction": 172
+      },
+      "car_distance_from_planner_stop_goal_m": 0.5571421600027135
+    }
+  ],
+  "stop_summary": {
+    "stops_completed": 7,
+    "junction_ids_at_stops": [
+      257,
+      563,
+      545,
+      702,
+      94,
+      515,
+      172
+    ],
+    "any_junction_stopped_twice": false,
+    "timer_started_once_per_stop": true
+  },
+  "route": {
+    "frames": 22337,
+    "wall_duration_s": 463.8654251098633,
+    "sim_duration_s": 463.91987954452634,
+    "distance_travelled_m": 671.8327585091157,
+    "max_v_cmd_mps": 3.00000023841858,
+    "start": [
+      65.51659393310547,
+      7.80842399597168
+    ],
+    "end": [
+      -74.33023071289062,
+      133.13536071777344
+    ],
+    "intended_route_finished": null
+  },
+  "obstacles": [
+    {
+      "obstacle": 0,
+      "x": 95.51324462890625,
+      "y": 9.308255195617676,
+      "min_center_distance_m": 4.079575464613771,
+      "passed": true,
+      "closest_approach_longitudinal_m": -0.04795343037350841,
+      "closest_approach_lateral_m": 4.079293620223247,
+      "estimated_lateral_gap_m": 2.0917111154739487,
+      "gap_note": "estimate: lateral offset minus both half-widths, obstacle assumed aligned with the car's travel direction"
+    },
+    {
+      "obstacle": 1,
+      "x": 130.50933837890625,
+      "y": 3.308924674987793,
+      "min_center_distance_m": 4.287221043862782,
+      "passed": true,
+      "closest_approach_longitudinal_m": -0.06480872885879319,
+      "closest_approach_lateral_m": -4.286731168105085,
+      "estimated_lateral_gap_m": 2.299148663355787,
+      "gap_note": "estimate: lateral offset minus both half-widths, obstacle assumed aligned with the car's travel direction"
+    },
+    {
+      "obstacle": 2,
+      "x": 175.5043182373047,
+      "y": 6.308589935302734,
+      "min_center_distance_m": 3.8559063984908346,
+      "passed": true,
+      "closest_approach_longitudinal_m": 0.07274573549638955,
+      "closest_approach_lateral_m": -3.855220124959099,
+      "estimated_lateral_gap_m": 1.867637620209801,
+      "gap_note": "estimate: lateral offset minus both half-widths, obstacle assumed aligned with the car's travel direction"
+    }
+  ],
+  "sensors": {
+    "physical_collision_events": 0,
+    "collision_events": [],
+    "lane_invasion_events": 13,
+    "lane_invasion_by_marking": {
+      "'Broken'": 9,
+      "'Solid'": 4
+    },
+    "note": "Physics is disabled and the car is teleported; the CARLA collision sensor may not report contacts, so zero events is not proof of clearance. See obstacles[] for geometry."
+  }
+}
