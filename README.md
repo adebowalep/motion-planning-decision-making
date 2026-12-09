@@ -238,7 +238,7 @@ is the camera clipping, not the car hitting the wall.
 
 | Criterion | Implementation | Local evidence | Status |
 |---|---|---|---|
-| Lookahead distance | `get_look_ahead_distance` | unit: 8, 12, 20 m | Done; unused at run time |
+| Lookahead distance | `get_look_ahead_distance` | unit: 8, 12, 20 m | Done; called every cycle, but at 3 m/s the stopping distance (3 m) is clamped to the 8 m minimum |
 | Goal behind stop point | `state_transition` | unit | Done |
 | Zero speed at stop | `state_transition` | unit | Done |
 | Nominal speed vector | `state_transition` | unit, four headings | Done |
