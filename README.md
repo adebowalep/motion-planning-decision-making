@@ -1,240 +1,228 @@
-# Project: Motion Planning and Decision Making for Autonomous Vehicles
+# Motion Planning and Decision Making for Autonomous Vehicles
 
-In this project, you will implement two of the main components of a traditional hierarchical planner: The Behavior Planner and the Motion Planner. Both will work in unison to be able to:
+Udacity Self-Driving Car Engineer project, built on
+[udacity/nd013-c5-planning-starter](https://github.com/udacity/nd013-c5-planning-starter)
+(commit `52d356c`).
 
-1. Avoid static objects (cars, bicycles and trucks) parked on the side of the road (but still invading the lane). The vehicle must avoid crashing with these vehicles by executing either a “nudge” or a “lane change” maneuver.
+The simulated car follows its lane, steers around parked vehicles that intrude
+into the lane, stops for five seconds at intersections and then drives on.
 
-2. Handle any type of intersection (3-way, 4-way intersections and roundabouts) by STOPPING in all of them (by default)
+## 1. Architecture
 
-3. Track the centerline on the traveling lane.
-
-To accomplish this, you will implement:
-
-* Behavioral planning logic using Finite State Machines - FSM
-* Static objects collision checking.
-* Path and trajectory generation using cubic spirals
-* Best trajectory selection though a cost function evaluation. This cost function will mainly perform a collision check and a proximity check to bring cost higher as we get closer or collide with objects but maintaining a bias to stay closer to the lane center line.
-
-## Dependency - Udacity VM Workspace
-The state code in this repository is aligned to run on the Udacity VM workspace. Refer to the classroom page **Ubuntu VM Workspace - Overview** to learn how to access the VM workspace and its restrictions and best practices. 
-
-However, to set up your local machine with the necessary tools, you must have either *Windows Subsystem for Linux* (WSL) or *Ubuntu 20.04* or *18.04 LTS*. Below is the list of tools installed in the Udacity VM workspace that you should install on your local machine.
-
-- [CARLA simulator 0.9.9.4](https://github.com/carla-simulator/carla/releases/tag/0.9.9). <br/>
-    You can find more details at [CARLA Quick Start Installation](https://carla.readthedocs.io/en/latest/start_quickstart/). The deb installation is the easiest way to get the latest release in Linux.
-    ```bash
-    sudo apt-key adv --keyserver keyserver.ubuntu.com --recv-keys 1AF1527DE64CB8D9
-    sudo add-apt-repository "deb [arch=amd64] http://dist.carla.org/carla $(lsb_release -sc) main"
-    sudo apt-get update # Update the Debian package index
-    sudo apt-get install carla-simulator=0.9.10-2 
-    ```
-
-    The installation directory must be **/opt/carla-simulator/** on your Linux machine. To verify, open a terminal an launch CARLA as:
-    ```bash
-    cd /opt/carla-simulator
-    ./CarlaUE4.sh
-    ```
-    The Carla Simulator should launch in a few seconds. You can close it after verification. 
-
-
-- [NICE DCV Server](https://docs.aws.amazon.com/dcv/latest/adminguide/setting-up-installing-linux-prereq.html). <br/>
-    This includes the Nvidia drivers along with CUDA libraries for the underlying Tesla T4 GPU.
-
-    ```bash
-    Sat Oct 14 15:31:45 2023       
-    +---------------------------------------------------------------------------------------+
-    | NVIDIA-SMI 535.104.12             Driver Version: 535.104.12   CUDA Version: 12.2     |
-    |-----------------------------------------+----------------------+----------------------+
-    | GPU  Name                 Persistence-M | Bus-Id        Disp.A | Volatile Uncorr. ECC |
-    | Fan  Temp   Perf          Pwr:Usage/Cap |         Memory-Usage | GPU-Util  Compute M. |
-    |                                         |                      |               MIG M. |
-    |=========================================+======================+======================|
-    |   0  Tesla T4                       On  | 00000000:00:1E.0 Off |                    0 |
-    | N/A   31C    P0              27W /  70W |   2093MiB / 15360MiB |     27%      Default |
-    |                                         |                      |                  N/A |
-    +-----------------------------------------+----------------------+----------------------+
-                                                                                            
-    +---------------------------------------------------------------------------------------+
-    | Processes:                                                                            |
-    |  GPU   GI   CI        PID   Type   Process name                            GPU Memory |
-    |        ID   ID                                                             Usage      |
-    |=======================================================================================|
-    |    0   N/A  N/A      1055      G   /usr/lib/xorg/Xorg                           67MiB |
-    |    0   N/A  N/A      1521      G   /usr/lib/xorg/Xorg                           89MiB |
-    |    0   N/A  N/A      1669      G   /usr/bin/gnome-shell                         23MiB |
-    |    0   N/A  N/A      1948    C+G   /usr/lib/x86_64-linux-gnu/dcv/dcvagent      398MiB |
-    |    0   N/A  N/A      3320      G   ...sion,SpareRendererForSitePerProcess       30MiB |
-    |    0   N/A  N/A      4489    C+G   ...aries/Linux/CarlaUE4-Linux-Shipping     1348MiB |
-    +---------------------------------------------------------------------------------------+
-    ```
-
-
-    ```bash
-    dcv version
-    # Output
-    NICE DCV 2023.0 (r15487)
-    Copyright (C) 2010-2023 NICE s.r.l.
-    ```
-
-- C++ 
-    ```bash
-    gcc --version
-    # Output
-    gcc (Ubuntu 9.4.0-1ubuntu1~20.04.2) 9.4.0
-    ```
-- Git
-- [OpenCV](https://docs.opencv.org/4.x/d7/d9f/tutorial_linux_install.html)
-- [CMake](https://askubuntu.com/questions/161104/how-do-i-install-make) and Make
-- [VSCode](https://code.visualstudio.com/download)
-- [Eigen Library for C++](https://eigen.tuxfamily.org/index.php?title=Main_Page)
-- [Point Cloud Library](https://pointclouds.org/downloads/)
-- Python3 and Pip v20.xx or above. 
-    ```bash
-    python3 --version
-    # Output
-    Python 3.8.10
-    ```
-- ROS
-
-- Project specific dependencies
-    ```bash
-    # Required for building project
-    sudo apt-get install -y libgoogle-glog-dev libgtest-dev
-    # Required for running project. 
-    # Install carla python package
-    sudo python3 /usr/lib/python3/dist-packages/easy_install.py /opt/carla-simulator/PythonAPI/carla/dist/carla-0.9.9-py3.7-linux-x86_64.egg
-    # Install python requirements
-    pip install numpy pygame websocket-client
-    ```
-
-
-# Instructions
-The sections ahead will guide you through the steps to build and run the project. 
-
-
-## Step 1. Log into VM Workspace
-
-Open the VM workspace and log into the VM to practice the current project. 
-Once you log into the VM, open a Terminal window. 
-
-<br/><br/>
-
-## Step 2. Clone the Repository
-
-Fork the repository to your Github account and clone the repository to the workspace using the commands below. 
-
-```bash
-git clone https://github.com/udacity/nd013-c5-planning-starter.git
+```
+simulatorAPI.py (CARLA client)            C++ server (starter_files/spiral_planner)
+  road waypoint 8 m ahead,    -- websocket -->  Behavior planner (FSM): where to go, how fast
+  junction flag, obstacle x/y                   Motion planner: 7 cubic spirals to offset goals
+  teleports the car along     <-- websocket --  Velocity profile for each spiral
+  the returned trajectory                       Collision + centre-line cost: pick one
 ```
 
-Change to the project directory.
+The car is teleported (physics is off), so there is no motion controller.
+
+## 2. Behavior planner
+
+| State | Goal | Leaves when | Next |
+|---|---|---|---|
+| `FOLLOW_LANE` | waypoint ahead, speed 3 m/s along road heading | goal is in a new junction | `DECEL_TO_STOP` |
+| `DECEL_TO_STOP` | 0.5 m behind that waypoint, speed 0, held fixed | distance to goal ≤ 0.8 m | `STOPPED` |
+| `STOPPED` | same goal | ≥ 5 s and light is not red | `FOLLOW_LANE` |
+
+- **Distance, not speed, triggers the stop.** A teleported car reports zero
+  speed, so a speed test would pass immediately, far from the stop line.
+- **Lookahead:** stopping distance `d = v² / (2a)`, clamped to 8–20 m. At run
+  time the simulator computes its own lookahead in Python (always 8 m, because
+  the teleported car has no velocity); the C++ function is not on that path.
+- **Timer:** wall clock, recorded once on entering `STOPPED`.
+- **One stop per junction:** `simulatorAPI.py` remembers the last junction id.
+- **"Safe to resume"** means only that 5 s passed and no red light is reported.
+  There is no cross-traffic or gap assessment. The simulator also turns a red
+  light green when the car is waiting at it.
+
+## 3. Why cubic spirals
+
+| Method | What it is | Trade-off here |
+|---|---|---|
+| Cubic spline | piecewise cubic `y(x)` or `x(s), y(s)` through points | cheap, but curvature is not directly controlled |
+| Minimum-jerk trajectory | quintic polynomials in time | smooth position and timing, but curvature must be checked afterwards |
+| Cubic spiral | curvature is a cubic in arc length, `κ(s) = a + bs + cs² + ds³` | heading and curvature are continuous and set at both ends |
+
+Steering angle follows curvature, so shaping curvature directly gives paths a
+car can follow. The cost is that x and y have no closed form: the supplied
+solver integrates them numerically and uses Newton iterations to hit the goal.
+
+A **path** is geometry only (x, y, heading). A **trajectory** is that path with
+a speed at every point.
+
+## 4. Path count and sampling
+
+- **Goals:** `offset_i = (i − 3) × 1.0 m` along `yaw + π/2`, same heading as the
+  main goal. Seven goals cover ±3 m. In the offline surrogate five behaved the
+  same; seven keeps more alternatives when something blocks the lane. No road
+  edge or oncoming-lane check exists, so this is obstacle avoidance, **not** a
+  road-legal lane-change planner.
+- **20 points per spiral:** about 0.4 m spacing on an 8 m path (1.05 m on 20 m),
+  small compared with the 1.5 m collision circles. It also sets the stop
+  threshold `2 × 8 / 20 = 0.8 m`. Surrogate results with 10 and 40 points also
+  passed; 10 gave less clearance (+0.24 m against +0.34 m).
+- A spiral is dropped if the solver fails or its end misses the goal by 0.1 m.
+
+## 5. Velocity profiles
+
+From `v_f² = v_i² + 2aΔs`:
+
+- distance to change speed: `d = (v_f² − v_i²) / (2a)` (`a < 0` when braking)
+- speed after a distance: `v_f = √(v_i² + 2ad)`, 0 if the root argument is ≤ 0
+
+**Nominal:** accelerate or brake at 1.5 m/s² to the target, then hold it.
+**Decel to stop:** slow to 1 m/s, creep, then brake to 0 at the end. If the path
+is too short to stop at 1.5 m/s², brake harder at the constant rate that reaches
+zero at the end.
+
+![Velocity profiles](docs/velocity_profiles.png)
+
+Inputs: straight 8 m path, 20 samples. Regenerate with
+`docs/make_profile_plots.sh`. In the simulator each profile is also drawn as
+line height above the road.
+
+## 6. Collision checking and cost
+
+- Car and obstacles are each three circles of radius 1.5 m at −1, +1, +3 m
+  along their heading: `x_c = x + offset·cos(yaw)`, `y_c = y + offset·sin(yaw)`.
+- Collision when centre distance < sum of radii (3 m).
+- **Lowest cost wins:**
+  - colliding path: infinite cost, so it can never beat a free one
+  - `logistic(distance from path end to main goal)`, 0 to 1: prefers the centre
+  - up to 0.2 extra when the gap to an obstacle is under 1 m
+- **All paths colliding or invalid:** the car waits at the end of the trajectory
+  it already had.
+
+## 7. Setup, build and run (Udacity VM)
+
 ```bash
-cd nd013-c5-planning-starter/project
+tools/vm.sh check
 ```
 
-<br/><br/>
-
-## Step 3. Review the starter files
-You will find the following files in the project directory.
+If uWebSockets is reported missing:
 
 ```bash
-.
-├── cserver_dir
-├── install-ubuntu.sh
-├── manual_control.py
-├── run_carla.sh
-├── run_main.sh
-├── simulatorAPI.py
-└── starter_files
-```
-
-<br/><br/>
-
-## Step 4. Start the Carla Server
-Start the Carla server by executing the following shell script. 
-```bash
-./run_carla.sh
-```
-This file will, in turn, execute the **/opt/carla-simulator/CarlaUE4.sh** script. 
-
-
-<br/><br/>
-
-## Step 5. Install Dependencies
-Open another Terminal tab, and change to the **nd013-c5-planning-starter/project**  directory. Execute the following shell script to install the project-specific dependencies. 
-```bash
-./install-ubuntu.sh
-```
-This file will install utilities such as, `libuv1-dev`, `libssl-dev`, `libz-dev`, `uWebSockets`. 
-
-<br/><br/>
-
-## Step 6. Update the Project Code
-
-Change to the **starter_files/** directory 
-```bash
-cd starter_files/
-```
-
-Before you start coding, we strongly recommend you look at the rubric in your classroom, against which the human Mentor will review your submission. Your submission must satisfy all rubric criteria to pass the project; otherwise, the Mentor may ask you to re-submit. 
-
-
-Update the following files as per the classroom instructions. 
-- **behavior_planner_FSM.cpp**
-- **cost_functions.cpp**
-- **motion_planner.cpp**
-- **velocity_profile_generator.cpp**
-- **planning_params.h**
-
-<br/>
-
-> **Important**: At this moment, it is important to save your work and push it back to the remote Github repository. 
-
-<br/><br/>
-
-### Update Notes
-In the previous version of the project starter code, we had **libcarla-install/** and **rpclib/** directories inside the starter files. But, those directories are no longer needed in the current version of the starter code because the current **CMakeLists.txt** file has corresponding `includes` and `libs` added at `/opt/carla-source`.
-
-To give some old context, when we had **rpclib/** directory inside the starter files, we used to compile the **rpclib** library using the following commands. 
-```bash
-cd starter_files
-rm -rf rpclib
-git clone https://github.com/rpclib/rpclib.git
-```
-This library is a **msgpack-rpc** library written using modern C++. The goal of building this library was to provide a simple RPC solution. However, all of the above-mentioned steps are **no longer needed** in the current version of the project strarter code. 
-
-<br/><br/>
-
-## Step 7. Build and Execute the Project
-
-When you finish updating the project files, you can execute the project using the commands below. 
-
-```bash
-# Build the project
-# Run the following commands from the starter_files/ directory
-cmake .
-# The command below compiles your c++ code. Run it after each time you edit the CPP or Header files
-make
+cd project && ./install-ubuntu.sh && cd ..
 ```
 
 ```bash
-# Run the project
-cd ..
-# Run the following commands from the nd013-c5-planning-starter/project directory
-./run_main.sh
+tools/vm.sh build
 ```
-If the execution fails silently, you can use **ctrl + C** to stop, and try again. 
-
-Another possible error you may get is `bind failed. Error: Address already in use`. In such a case, you can kill the process occupying the required port using the commands below.
 
 ```bash
-ps -aux | grep carla
-# Use the IDs displayed in the output of the last command. 
-kill id     
+tools/vm.sh run
 ```
 
-<br/><br/>
+```bash
+tools/vm.sh stop
+```
 
-## Step 8. Check the Rubric and Submit
+The equivalent manual steps are `project/run_carla.sh`, then `cmake . && make`
+in `project/starter_files`, then `project/run_main.sh`.
 
-Re-check the rubric in the classroom and ensure that your submission satisfies all rubric criteria to pass the project. Once you are confident, submit the project. 
+Keep the VM's installed CARLA. The upstream instructions disagree on the version
+(0.9.9.4 listed, 0.9.10-2 in the apt command, a py3.7 egg with Python 3.8), so
+do not reinstall or upgrade. `rpclib/` and `libcarla-install/` are not needed:
+the build uses `/opt/carla-source`.
+
+### Publishing
+
+Create an **empty** repository on GitHub, then push the commits one at a time:
+
+```bash
+tools/push_incremental.sh https://github.com/<you>/<repo>.git
+```
+
+## 8. Tests performed
+
+Run on macOS with Apple clang, against small stand-in headers in `tests/stubs`
+(**not** the real CARLA headers):
+
+```bash
+tests/run_tests.sh
+```
+
+**Unit checks: about 865, 0 failures** (the count varies slightly with timing). FSM transitions, goal retention,
+zero-speed approach, 0.8 m boundary, 5.01 s stop with continuous updates, red
+light hold, symmetric offsets at five headings, spiral validity at 8 and 20 m,
+profile limits and edge cases, circle placement and clearance, centre
+preference, empty, failed and all-colliding candidates.
+
+**Closed-loop surrogate** (a C++ port of the Python movement and junction logic
+on a straight road, calling the real `path_planner()`):
+
+| Scenario | Result |
+|---|---|
+| Unobstructed | 135 m, 0.00 m off centre |
+| Three parked cars, road heading 0° | passed all, smallest circle gap +0.34 m, up to 2.28 m off centre |
+| Three parked cars, road heading 180° | passed all, smallest circle gap +0.42 m |
+| Road heading 90° (safety only) | stopped before the obstacle, no overlap, never passed it |
+| Two junctions | 2 stops, about 5.0 s, within 0.15 m of junction entry |
+| Cars and junctions, heading 180° | all passed, 2 stops |
+
+## 9. Simulator evidence
+
+**Not yet collected.** The project has not been compiled against real CARLA or
+run on the VM. Add screenshots of an avoidance, a stop and normal lane following
+to `docs/` after running.
+
+VM checklist:
+
+- [ ] `tools/vm.sh build` finishes without errors
+- [ ] Car follows the lane centre when clear (green path in the middle)
+- [ ] Passes all three parked cars without touching (red = colliding paths)
+- [ ] Stops at each intersection for 5 s, then continues
+- [ ] Does not stop twice for the same intersection
+- [ ] Terminal shows no repeated "holding position" messages
+
+## 10. Fixes beyond the TODOs
+
+| Problem in the starter | Fix |
+|---|---|
+| All paths colliding → `spirals_x[-1]`, undefined behaviour | hold position (`main.cpp`) |
+| First cycle ignored the car's heading (assumed 0 rad) | use reported heading (`main.cpp`) |
+| Repeated points → division by zero in Python | guard (`simulatorAPI.py`, one line) |
+| Short stopping path: wrong sign gave all-zero speeds | rewritten `decelerate_trajectory` |
+| Zero start speed gave infinite timestamps | same rewrite |
+| Spiral vector allocated and never freed | local variable (`motion_planner.cpp`) |
+| Required stop was set to 1 s | `P_REQ_STOPPED_TIME 5.0` |
+
+## 11. Known limitations
+
+- Obstacle headings are not sent to the planner (assumed 0). Accurate enough for
+  the supplied road along the x axis; not in general.
+- Circle offsets are not centred on the car; they add more margin in front.
+- Static obstacles only. No prediction and no car following.
+- The stop point comes from an 8 m waypoint, not a real stop line, so it may sit
+  slightly inside or short of the junction.
+- If a parked car blocked the stop point itself, the car could stay in
+  `DECEL_TO_STOP`.
+- No road-boundary check on offset paths.
+
+## Rubric mapping
+
+"Local" means checked by the tests above; every row still needs the VM run.
+
+| Criterion | Implementation | Local evidence | Status |
+|---|---|---|---|
+| Lookahead distance | `get_look_ahead_distance` | unit: 8, 12, 20 m | Done; unused at run time |
+| Goal behind stop point | `state_transition` | unit | Done |
+| Zero speed at stop | `state_transition` | unit | Done |
+| Nominal speed vector | `state_transition` | unit, four headings | Done |
+| Same goal in `DECEL_TO_STOP` | `state_transition` | unit | Done |
+| Distance instead of speed | `state_transition` | unit boundary, surrogate | Done |
+| Move to `STOPPED` | `state_transition` | unit, surrogate | Done |
+| Same goal in `STOPPED` | `state_transition` | unit | Done |
+| Back to `FOLLOW_LANE` | `state_transition` | unit, surrogate | Done |
+| Odd `P_NUM_PATHS` | `planning_params.h` (7) | unit | Done |
+| Perpendicular direction | `generate_offset_goals` | unit | Done |
+| Offset goal location | `generate_offset_goals` | unit | Done |
+| Spiral sample count | `planning_params.h` (20) | surrogate sweep | Done |
+| `calc_distance` | `velocity_profile_generator.cpp` | unit, plot | Done |
+| `calc_final_speed` | `velocity_profile_generator.cpp` | unit, plot | Done |
+| Circle placement | `collision_circles_cost_spiral` | unit | Done |
+| Circle-obstacle distance | `collision_circles_cost_spiral` | unit, surrogate | Done |
+| Distance to main goal | `close_to_main_goal_cost_spiral` | unit | Done |
