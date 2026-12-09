@@ -10,6 +10,7 @@
 
 #include "velocity_profile_generator.h"
 
+#include <algorithm>
 #include <cfloat>
 #include <cmath>
 #include <cstdlib>
@@ -78,7 +79,8 @@ std::vector<TrajectoryPoint> VelocityProfileGenerator::generate_trajectory(
   // Interpolate between the zeroth state and the first state.
   // This prevents the controller from getting stuck at the zeroth state.
   if (trajectory.size() > 1) {
-    TrajectoryPoint interpolated_state;
+    // Copy first so that heading, time, etc. are not left uninitialised.
+    TrajectoryPoint interpolated_state = trajectory[0];
     interpolated_state.path_point.x =
         (trajectory[1].path_point.x - trajectory[0].path_point.x) * 0.1 +
         trajectory[0].path_point.x;
@@ -100,132 +102,59 @@ std::vector<TrajectoryPoint> VelocityProfileGenerator::generate_trajectory(
 std::vector<TrajectoryPoint> VelocityProfileGenerator::decelerate_trajectory(
     const std::vector<PathPoint>& spiral, const double& start_speed) const {
   std::vector<TrajectoryPoint> trajectory;
-
-  // Using d = (v_f^2 - v_i^2) / (2 * a)
-  auto decel_distance = calc_distance(start_speed, _slow_speed, -_a_max);
-  auto brake_distance = calc_distance(_slow_speed, 0, -_a_max);
-
-  auto path_length{0.0};
-  auto stop_index{spiral.size() - 1};
-  for (size_t i = 0; i < stop_index; ++i) {
-    path_length += utils::distance(spiral[i + 1], spiral[i]);
+  if (spiral.empty()) {
+    return trajectory;
   }
 
-  /* If the brake distance exceeds the length of the path, then we cannot
-  perform a smooth deceleration and require a harder deceleration.  Build the path
-  up in reverse to ensure we reach zero speed at the required time.
-  */
-  if (brake_distance + decel_distance > path_length) {
-    std::vector<double> speeds;
-    auto vf{0.0};
-    // Let's add the last point, i.e at the stopping line we should have speed
-    // 0.0.
-    auto it = speeds.begin();
-    speeds.insert(it, 0.0);
+  // Distance along the path to every point.
+  std::vector<double> s(spiral.size(), 0.0);
+  for (size_t i = 1; i < spiral.size(); ++i) {
+    s[i] = s[i - 1] + utils::distance(spiral[i], spiral[i - 1]);
+  }
+  const double path_length = s.back();
+  const double v0 = std::max(start_speed, 0.0);
 
-    // Let's now go backwards until we get to the very beginning of the path
-    for (int i = stop_index - 1; i >= 0; --i) {
-      auto dist = utils::distance(spiral[i + 1], spiral[i]);
-      auto vi = calc_final_speed(vf, -_a_max, dist);
-      if (vi > start_speed) {
-        vi = start_speed;
+  // Distance needed to stop from v0 at the comfortable deceleration.
+  const double stop_distance = calc_distance(v0, 0.0, -_a_max);
+
+  std::vector<double> speeds(spiral.size(), 0.0);
+  if (stop_distance > path_length) {
+    // Not enough room: brake harder, at the constant rate that reaches zero
+    // exactly at the end of the path. A zero-length path stops immediately.
+    if (path_length > DBL_EPSILON) {
+      const double a_required = v0 * v0 / (2.0 * path_length);
+      for (size_t i = 0; i < spiral.size(); ++i) {
+        speeds[i] = calc_final_speed(v0, -a_required, s[i]);
       }
-      // Let's add it
-      auto it = speeds.begin();
-      speeds.insert(it, vi);
-      vf = vi;
     }
+  } else {
+    // Trapezoidal profile: slow down to _slow_speed, hold it, then brake.
+    const double cruise = std::min(v0, _slow_speed);
+    for (size_t i = 0; i < spiral.size(); ++i) {
+      const double slowing =
+          std::max(calc_final_speed(v0, -_a_max, s[i]), cruise);
+      // Fastest speed from which we can still stop at the end (integrating
+      // backwards from v = 0, so the sign of "a" is positive).
+      const double braking_limit =
+          calc_final_speed(0.0, _a_max, path_length - s[i]);
+      speeds[i] = std::min(slowing, braking_limit);
+    }
+  }
+  speeds.back() = 0.0;
 
-    // At this point we have all the speeds. Now we need to create the
-    // trajectory
-    double time_step{0.0};
-    double time{0.0};
-    for (size_t i = 0; i < speeds.size() - 1; ++i) {
-      TrajectoryPoint traj_point;
-      traj_point.path_point = spiral[i];
-      traj_point.v = speeds[i];
-      traj_point.relative_time = time;
-      trajectory.push_back(traj_point);
-      time_step = std::fabs(speeds[i] - speeds[i + 1]) / _a_max;  // Doubt!
-      time += time_step;
+  double time{0.0};
+  for (size_t i = 0; i < spiral.size(); ++i) {
+    if (i > 0) {
+      // Constant acceleration over a segment: dt = ds / average speed.
+      const double speed_sum = speeds[i] + speeds[i - 1];
+      if (speed_sum > DBL_EPSILON) {
+        time += 2.0 * (s[i] - s[i - 1]) / speed_sum;
+      }
     }
-    // We still need to add the last one
-    auto i = spiral.size() - 1;
     TrajectoryPoint traj_point;
     traj_point.path_point = spiral[i];
     traj_point.v = speeds[i];
-    traj_point.relative_time = time;
-    trajectory.push_back(traj_point);
-
-    // If the brake distance DOES NOT exceed the length of the path
-  } else {
-    auto brake_index{stop_index};
-    auto temp_dist{0.0};
-    // Compute the index at which to start braking down to zero.
-    while ((brake_index > 0) and (temp_dist < brake_distance)) {
-      temp_dist +=
-          utils::distance(spiral[brake_index], spiral[brake_index - 1]);
-      --brake_index;
-    }
-    // Compute the index to stop decelerating to the slow speed.
-    uint decel_index{0};
-    temp_dist = 0.0;
-    while ((decel_index < brake_index) and (temp_dist < decel_distance)) {
-      temp_dist +=
-          utils::distance(spiral[decel_index + 1], spiral[decel_index]);
-      ++decel_index;
-    }
-    // At this point we have all the speeds. Now we need to create the
-    // trajectory
-    double time_step{0.0};
-    double time{0.0};
-    auto vi{start_speed};
-    for (size_t i = 0; i < decel_index; ++i) {
-      auto dist = utils::distance(spiral[i + 1], spiral[i]);
-      auto vf = calc_final_speed(vi, -_a_max, dist);
-      if (vf < _slow_speed) {
-        vf = _slow_speed;
-      }
-      TrajectoryPoint traj_point;
-      traj_point.path_point = spiral[i];
-      traj_point.v = vi;
-      traj_point.relative_time = time;
-      trajectory.push_back(traj_point);
-      time_step = std::fabs(vf - vi) / _a_max;
-      time += time_step;
-      vi = vf;
-    }
-    for (size_t i = decel_index; i < brake_index; ++i) {
-      TrajectoryPoint traj_point;
-      traj_point.path_point = spiral[i];
-      traj_point.v = vi;
-      traj_point.relative_time = time;
-      trajectory.push_back(traj_point);
-      auto dist = utils::distance(spiral[i + 1], spiral[i]);  // ??
-      if (dist > DBL_EPSILON)
-        time_step = dist / vi;
-      else
-        time_step = 0.00;
-
-      time += time_step;
-    }
-    for (size_t i = brake_index; i < stop_index; ++i) {
-      auto dist = utils::distance(spiral[i + 1], spiral[i]);
-      auto vf = calc_final_speed(vi, -_a_max, dist);
-      TrajectoryPoint traj_point;
-      traj_point.path_point = spiral[i];
-      traj_point.v = vi;
-      traj_point.relative_time = time;
-      trajectory.push_back(traj_point);
-      time_step = std::fabs(vf - vi) / _a_max;
-      time += time_step;
-      vi = vf;
-    }
-    // Now we just need to add the last point.
-    auto i = stop_index;
-    TrajectoryPoint traj_point;
-    traj_point.path_point = spiral[i];
-    traj_point.v = 0.0;
+    traj_point.a = 0.0;
     traj_point.relative_time = time;
     trajectory.push_back(traj_point);
   }
