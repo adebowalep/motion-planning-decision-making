@@ -19,7 +19,7 @@ the validation phase.
 - **Engineering around a hard constraint.** The planner had to work for a car
   that is teleported and always reports zero speed; the distance-based stop test
   follows from that.
-- **Testing without the simulator.** About 880 unit checks and a surrogate simulation
+- **Testing without the simulator.** About 885 unit checks and a surrogate simulation
   run in CI with no CARLA or GPU.
 
 ## What is weak
