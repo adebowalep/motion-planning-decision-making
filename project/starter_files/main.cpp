@@ -81,6 +81,19 @@ MotionPlanner motion_planner(P_NUM_PATHS, P_GOAL_OFFSET, P_ERR_TOLERANCE);
 bool have_obst = false;
 vector<State> obstacles;
 
+// Repeat the last point with zero speed, so the car waits at the end of the
+// trajectory it already has.
+void hold_position(vector<double>& x_points, vector<double>& y_points, vector<double>& v_points){
+  const size_t max_points = 20;
+  double point_x = x_points.back();
+  double point_y = y_points.back();
+  while( x_points.size() < max_points ){
+    x_points.push_back(point_x);
+    y_points.push_back(point_y);
+    v_points.push_back(0);
+  }
+}
+
 void path_planner(vector<double>& x_points, vector<double>& y_points, vector<double>& v_points, double yaw, double velocity, State goal, bool is_junction, string tl_state, vector< vector<double> >& spirals_x, vector< vector<double> >& spirals_y, vector< vector<double> >& spirals_v, vector<int>& best_spirals){
 
   State ego_state;
@@ -88,11 +101,17 @@ void path_planner(vector<double>& x_points, vector<double>& y_points, vector<dou
   ego_state.location.x = x_points[x_points.size()-1];
   ego_state.location.y = y_points[y_points.size()-1];
   ego_state.velocity.x = velocity;
+  // With a single point there is no direction to measure, so start from the
+  // car's reported heading (otherwise it defaults to 0 rad).
+  ego_state.rotation.yaw = yaw;
   
   if( x_points.size() > 1 ){
   	ego_state.rotation.yaw = angle_between_points(x_points[x_points.size()-2], y_points[y_points.size()-2], x_points[x_points.size()-1], y_points[y_points.size()-1]);
   	ego_state.velocity.x = v_points[v_points.size()-1];	
-  	if(velocity < 0.01)
+  	// Two identical points give no direction, so use the reported heading.
+  	bool same_point = utils::distance(x_points[x_points.size()-2], y_points[y_points.size()-2],
+  	                                  x_points[x_points.size()-1], y_points[y_points.size()-1]) < 1e-3;
+  	if(velocity < 0.01 || same_point)
   		ego_state.rotation.yaw = yaw;
   	
   }
@@ -103,15 +122,7 @@ void path_planner(vector<double>& x_points, vector<double>& y_points, vector<dou
 
   if(behavior == STOPPED){
 
-  	int max_points = 20;
-  	double point_x = x_points[x_points.size()-1];
-  	double point_y = y_points[x_points.size()-1];
-  	while( x_points.size() < max_points ){
-  	  x_points.push_back(point_x);
-  	  y_points.push_back(point_y);
-  	  v_points.push_back(0);
-
-  	}
+  	hold_position(x_points, y_points, v_points);
   	return;
   }
 
@@ -124,7 +135,8 @@ void path_planner(vector<double>& x_points, vector<double>& y_points, vector<dou
   State lead_car_state;  // = to the vehicle ahead...
 
   if(spirals.size() == 0){
-  	cout << "Error: No spirals generated " << endl;
+  	cout << "Error: No spirals generated, holding position" << endl;
+  	hold_position(x_points, y_points, v_points);
   	return;
   }
 
@@ -152,10 +164,17 @@ void path_planner(vector<double>& x_points, vector<double>& y_points, vector<dou
   }
 
   best_spirals = motion_planner.get_best_spiral_idx(spirals, obstacles, goal);
-  int best_spiral_idx = -1;
-
-  if(best_spirals.size() > 0)
-  	best_spiral_idx = best_spirals[best_spirals.size()-1];
+  // Empty means every candidate collides. Never drive one of them. The
+  // visualiser reads best_spirals[-1], so send no spirals either.
+  if(best_spirals.empty()){
+  	cout << "All spirals collide, holding position" << endl;
+  	spirals_x.clear();
+  	spirals_y.clear();
+  	spirals_v.clear();
+  	hold_position(x_points, y_points, v_points);
+  	return;
+  }
+  int best_spiral_idx = best_spirals.back();
 
   int index = 0;
   int max_points = 20;

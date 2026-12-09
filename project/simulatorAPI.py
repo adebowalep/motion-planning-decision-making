@@ -264,7 +264,8 @@ class World(object):
                         way_points.pop(0)
                         v_points.pop(0)
                         d_interval = math.sqrt( (way_points[1].location.x - way_points[0].location.x )**2 + (way_points[1].location.y - way_points[0].location.y )**2  )
-                    ratio = D / d_interval
+                    # Repeated points (holding position) give a zero-length segment.
+                    ratio = D / d_interval if d_interval > 1e-6 else 0.0
                     v_points[0] = ratio * (v_points[1]-v_points[0]) + v_points[0]
                     way_points[0].location.x = ratio * (way_points[1].location.x - way_points[0].location.x) + way_points[0].location.x
                     way_points[0].location.y = ratio * (way_points[1].location.y - way_points[0].location.y) + way_points[0].location.y
