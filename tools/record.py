@@ -32,6 +32,25 @@ def window_area():
     return tuple(int(re.search(f + r":\s+(-?\d+)", info).group(1)) for f in fields)
 
 
+def screen_size():
+    """(width, height) of the X screen, or None if xdpyinfo is unavailable."""
+    try:
+        out = subprocess.check_output(["xdpyinfo"], stderr=subprocess.DEVNULL).decode()
+        m = re.search(r"dimensions:\s+(\d+)x(\d+)", out)
+        return (int(m.group(1)), int(m.group(2))) if m else None
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def clamp(area, size):
+    """Keep the capture rectangle inside the screen; GNOME rejects anything outside."""
+    x, y, w, h = area
+    if size:
+        x, y = max(0, x), max(0, y)
+        w, h = min(w, size[0] - x), min(h, size[1] - y)
+    return (x, y, max(w, 1), max(h, 1))
+
+
 def call(bus, name, method, args):
     path = "/" + name.replace(".", "/")
     return bus.call_sync(name, path, name, method, args, None,
@@ -49,6 +68,10 @@ def main():
     else:
         sys.exit("No pygame window appeared.")
 
+    size = screen_size()
+    print("Window area %s, screen %s" % (area, size))
+    area = clamp(area, size)
+    print("Capturing %s" % (area,))
     # The recording stops if this D-Bus connection closes, so keep it open.
     bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
     video = os.path.join(OUT, "run.webm")

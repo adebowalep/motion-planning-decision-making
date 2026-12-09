@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  planner-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain versions
+        run: |
+          g++ --version | head -1
+          python3 --version
+
+      # Compiles the real planner sources against the small CARLA stand-in
+      # headers in tests/stubs and runs the unit checks and the closed-loop
+      # surrogate. CARLA itself is not installed here.
+      - name: Unit checks and closed-loop surrogate
+        env:
+          CXX: g++
+        run: |
+          set -o pipefail
+          tests/run_tests.sh | tee test_output.txt
+          grep -E '^[0-9]+ checks, 0 failures$' test_output.txt
+          ! grep -E '^(FAIL|  FAIL)' test_output.txt
+
+      - name: Record the result
+        if: always()
+        run: |
+          {
+            echo "### Planner tests"
+            echo "commit: \`$GITHUB_SHA\`"
+            echo "compiler: \`$(g++ --version | head -1)\`"
+            grep -E 'checks,|^PASS|^FAIL' test_output.txt || true
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Compiles the real sources with warnings on. Not a gate for style, only
+      # a record: the stub build above is the pass/fail check.
+      - name: Compiler warnings (informational)
+        run: |
+          set +e
+          src=project/starter_files
+          for f in behavior_planner_FSM motion_planner cubic_spiral cost_functions velocity_profile_generator utils; do
+            g++ -std=c++14 -Wall -Wextra -fsyntax-only -Itests/stubs -I$src -isystem $src/eigen-3.3.7 $src/$f.cpp 2>&1 | grep -c 'warning:' | xargs echo "$f warnings:"
+          done
+          exit 0
+
+  python-tools:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Syntax check and analysis-tool test
+        run: |
+          python3 -W ignore -m py_compile project/simulatorAPI.py tools/analyze_run.py tools/record.py
+          python3 tests/test_analyze_run.py

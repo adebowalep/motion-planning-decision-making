@@ -113,6 +113,31 @@ static void test_fsm() {
   CHECK_TRUE(bp2.get_active_maneuver() == STOPPED);
   bp2.state_transition(State(), State(), junction, "Green");
   CHECK_TRUE(bp2.get_active_maneuver() == FOLLOW_LANE);
+  // The timer must start when the CAR reaches the stop goal, not when the end of
+  // the planned buffer does. Car far away: STOPPED is entered but the clock waits.
+  {
+    auto bp3 = make_bp();
+    junction = true;
+    State stop3 = bp3.state_transition(State(), make_state(10, 0, 0), junction, "none");
+    junction = false;
+    cg::Location far_car; far_car.x = stop3.location.x - 6.0; far_car.y = stop3.location.y;
+    bp3.set_car_location(far_car);
+    bp3.state_transition(stop3, State(), junction, "none");   // buffer end at the goal
+    CHECK_TRUE(bp3.get_active_maneuver() == STOPPED);
+    CHECK_TRUE(bp3.seconds_in_stopped() < 0);                 // timer not started
+    std::this_thread::sleep_for(std::chrono::milliseconds(5200));
+    bp3.state_transition(State(), State(), junction, "none");
+    CHECK_TRUE(bp3.get_active_maneuver() == STOPPED);         // 5 s passed, car not there: no resume
+    cg::Location near_car; near_car.x = stop3.location.x - 0.3; near_car.y = stop3.location.y;
+    bp3.set_car_location(near_car);
+    bp3.state_transition(State(), State(), junction, "none");
+    CHECK_TRUE(bp3.get_active_maneuver() == STOPPED);
+    double s0 = bp3.seconds_in_stopped();
+    CHECK_TRUE(s0 >= 0 && s0 < 0.5);                          // started once, now
+    std::this_thread::sleep_for(std::chrono::milliseconds(5100));
+    bp3.state_transition(State(), State(), junction, "none");
+    CHECK_TRUE(bp3.get_active_maneuver() == FOLLOW_LANE);
+  }
 }
 
 static void test_served_junction() {
@@ -285,6 +310,43 @@ static void test_fallback() {
   obstacles.clear();
 }
 
+
+// set_obst() takes the obstacle headings the client sends. Older clients send
+// none, and a mismatched list must not be half-applied.
+static void test_obstacle_headings() {
+  section("set_obst: obstacle headings");
+  vector<State> o; bool flag = false;
+  set_obst({1, 2}, {3, 4}, {0.5, 1.5}, o, flag);
+  CHECK_TRUE(flag && o.size() == 2);
+  CHECK_NEAR(o[0].rotation.yaw, 0.5, 1e-12);
+  CHECK_NEAR(o[1].rotation.yaw, 1.5, 1e-12);
+  CHECK_NEAR(o[1].location.x, 2, 1e-12);
+
+  o.clear(); flag = false;
+  set_obst({1, 2}, {3, 4}, {}, o, flag);       // old client: no headings
+  CHECK_TRUE(o.size() == 2);
+  CHECK_NEAR(o[0].rotation.yaw, 0.0, 1e-12);
+
+  o.clear(); flag = false;
+  set_obst({1, 2}, {3, 4}, {0.5}, o, flag);    // wrong length: ignore all
+  CHECK_NEAR(o[0].rotation.yaw, 0.0, 1e-12);
+  CHECK_NEAR(o[1].rotation.yaw, 0.0, 1e-12);
+
+  // The heading matters to the collision check. The path runs along +y with
+  // collision circles of radius 1.5 m (so it fills x = -1.5 .. 1.5). A car
+  // centred at x = 3.5 that faces along the road keeps its circles at x = 3.5
+  // (clear by 0.5 m); the same car assumed to face 0 rad spreads its circles
+  // sideways to x = 2.5 .. 6.5 and its edge reaches x = 1.0, so it collides.
+  vector<PathPoint> p = straight(20, 20, 0, 0, M_PI / 2);
+  vector<State> sideways(1), aligned(1);
+  sideways[0].location.x = 3.5; sideways[0].location.y = 10;   // heading 0 (assumed)
+  aligned[0] = sideways[0]; aligned[0].rotation.yaw = M_PI / 2;
+  CHECK_TRUE(cost_functions::collision_circles_cost_spiral(p, sideways) >= COLLISION);
+  CHECK_TRUE(cost_functions::collision_circles_cost_spiral(p, aligned) < COLLISION);
+  aligned[0].location.x = 2.9;                                  // 0.1 m inside the path's circles
+  CHECK_TRUE(cost_functions::collision_circles_cost_spiral(p, aligned) >= COLLISION);
+}
+
 static void test_heading_mid_turn() {
   section("main.cpp: stationary car, buffered path already turning");
   // Buffered path: right-hand arc of radius 10 m, ending in duplicate hold
@@ -319,6 +381,7 @@ int main() {
   test_selection();
   test_fallback();
   test_heading_mid_turn();
+  test_obstacle_headings();
   std::printf("\n%d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }

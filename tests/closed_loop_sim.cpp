@@ -16,7 +16,8 @@
 struct Pt { double x, y, yaw; };
 
 struct Result {
-  double min_gap = 1e9;       // smallest circle-to-circle gap to any parked car (m)
+  double min_gap = 1e9;       // smallest circle gap to any parked car, using the planner's obstacle model (m)
+  double min_gap_true = 1e9;  // same, but with the obstacle really facing along the road (m)
   double max_lateral = 0;     // furthest from the lane centre (m)
   double final_lateral = 0, progress = 0;
   int stops = 0, holds = 0, zero_divisions = 0;
@@ -27,7 +28,7 @@ struct Result {
 
 static Result run(double road_yaw, std::vector<std::array<double, 2>> cars,
                   std::vector<std::array<double, 2>> junctions, double length,
-                  bool guarded) {
+                  bool guarded, bool send_obstacle_yaw = false) {
   behavior_planner = BehaviorPlannerFSM(
       P_LOOKAHEAD_TIME, P_LOOKAHEAD_MIN, P_LOOKAHEAD_MAX, P_SPEED_LIMIT,
       P_STOP_THRESHOLD_SPEED, P_REQ_STOPPED_TIME, P_REACTION_TIME, P_MAX_ACCEL,
@@ -42,6 +43,9 @@ static Result run(double road_yaw, std::vector<std::array<double, 2>> cars,
     State o;
     o.location.x = c[0] * fx + c[1] * rx;
     o.location.y = c[0] * fy + c[1] * ry;
+    // The real client does not send obstacle headings, so the planner assumes 0.
+    // The experiment below sends the true heading (parked cars face along the road).
+    if (send_obstacle_yaw) o.rotation.yaw = road_yaw;
     obstacles.push_back(o);
   }
 
@@ -163,8 +167,15 @@ static Result run(double road_yaw, std::vector<std::array<double, 2>> cars,
           double ey = p.y + CIRCLE_OFFSETS[a] * std::sin(p.yaw);
           double ox = obstacles[j].location.x + CIRCLE_OFFSETS[b];  // obstacle yaw is 0
           double oy = obstacles[j].location.y;
-          res.min_gap = std::min(res.min_gap, std::hypot(ex - ox, ey - oy) -
+          double mox = send_obstacle_yaw ? obstacles[j].location.x + CIRCLE_OFFSETS[b] * fx : ox;
+          double moy = send_obstacle_yaw ? obstacles[j].location.y + CIRCLE_OFFSETS[b] * fy : oy;
+          res.min_gap = std::min(res.min_gap, std::hypot(ex - mox, ey - moy) -
                                  CIRCLE_RADII[a] - CIRCLE_RADII[b]);
+          // Ground truth: parked cars face along the road.
+          double tox = obstacles[j].location.x + CIRCLE_OFFSETS[b] * fx;
+          double toy = obstacles[j].location.y + CIRCLE_OFFSETS[b] * fy;
+          res.min_gap_true = std::min(res.min_gap_true, std::hypot(ex - tox, ey - toy) -
+                                      CIRCLE_RADII[a] - CIRCLE_RADII[b]);
         }
     }
     if (res.progress > length) break;
@@ -176,16 +187,24 @@ int main(int argc, char** argv) {
   const bool guarded = !(argc > 1 && std::strcmp(argv[1], "--unguarded") == 0);
   const std::vector<std::array<double, 2>> cars = {{30, 1.5}, {65, -4.5}, {110, -1.5}};
   const std::vector<std::array<double, 2>> junctions = {{150, 170}, {200, 215}};
-  struct Case { const char* name; double yaw; bool cars, junctions; };
+  struct Case { const char* name; double yaw; bool cars, junctions; bool send_yaw; };
   const Case cases[] = {
-      {"unobstructed, heading 0", 0.0, false, false},
-      {"parked cars, heading 0", 0.0, true, false},
-      {"parked cars, heading 180", M_PI, true, false},
-      // Obstacle headings are never sent to the planner (always 0), so on this
-      // road they look sideways and block it. Required result: stop, no overlap.
-      {"road at 90 deg: safe stop only", M_PI / 2, true, false},
-      {"two junctions, heading 0", 0.0, false, true},
-      {"cars + junctions, heading 180", M_PI, true, true},
+      // Current protocol: the client sends each obstacle's heading.
+      {"unobstructed, heading 0", 0.0, false, false, true},
+      {"parked cars, heading 0", 0.0, true, false, true},
+      {"parked cars, heading 180", M_PI, true, false, true},
+      {"parked cars, heading 90", M_PI / 2, true, false, true},
+      {"parked cars, heading 270", 3 * M_PI / 2, true, false, true},
+      {"parked cars, heading 45", M_PI / 4, true, false, true},
+      {"two junctions, heading 0", 0.0, false, true, true},
+      {"cars + junctions, heading 180", M_PI, true, true, true},
+      // Legacy protocol (no heading sent, planner assumes 0). Kept to document
+      // the earlier behaviour: the planner-model gap is >= 0 by construction,
+      // but the true-geometry gap shown in brackets is not (heading 180), and at
+      // heading 90 the cars look sideways and the planner can only stop.
+      {"LEGACY no yaw, heading 0", 0.0, true, false, false},
+      {"LEGACY no yaw, heading 180", M_PI, true, false, false},
+      {"LEGACY no yaw, heading 90 (safe stop only)", M_PI / 2, true, false, false},
   };
   int failures = 0;
   std::printf("paths=%d points=%d stop_threshold=%.2f m%s\n", P_NUM_PATHS,
@@ -195,10 +214,12 @@ int main(int argc, char** argv) {
     const double length = c.junctions ? 240 : 135;
     Result r = run(c.yaw, c.cars ? cars : std::vector<std::array<double, 2>>{},
                    c.junctions ? junctions : std::vector<std::array<double, 2>>{},
-                   length, guarded);
-    const bool safety_only = c.yaw == M_PI / 2;
+                   length, guarded, c.send_yaw);
+    const bool safety_only = c.yaw == M_PI / 2 && !c.send_yaw;  // legacy sideways-car case
     bool ok = (safety_only || r.progress > length) && r.zero_divisions == 0;
-    if (c.cars) ok = ok && r.min_gap >= 0;
+    // With the heading sent, both models agree and both must be clear. For the
+    // legacy rows only the planner's own model is required to be clear.
+    if (c.cars) ok = ok && r.min_gap >= 0 && (!c.send_yaw || r.min_gap_true >= 0);
     if (c.junctions)
       ok = ok && r.stops == 2 && r.resumed && r.stopped_seconds >= 5.0;
     if (!c.cars) ok = ok && r.max_lateral < 0.3;
@@ -206,8 +227,8 @@ int main(int argc, char** argv) {
     std::printf("%s  %-30s progress %5.1f m, max lateral %.2f m, holds %d",
                 ok ? "PASS" : "FAIL", c.name, r.progress, r.max_lateral, r.holds);
     if (c.cars)
-      std::printf(", min circle gap %+.2f m, offset beside cars %+.2f/%+.2f/%+.2f",
-                  r.min_gap, r.max_obst_lateral[0], r.max_obst_lateral[1], r.max_obst_lateral[2]);
+      std::printf(", min circle gap %+.2f m (true geometry %+.2f m), offset beside cars %+.2f/%+.2f/%+.2f",
+                  r.min_gap, r.min_gap_true, r.max_obst_lateral[0], r.max_obst_lateral[1], r.max_obst_lateral[2]);
     if (c.junctions)
       std::printf(", stops %d, last stop %.2f s at %+.2f m from junction entry",
                   r.stops, r.stopped_seconds, r.stop_past_entry);

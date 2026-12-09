@@ -1,5 +1,6 @@
 #!/bin/bash
 # Udacity VM helper. Usage: tools/vm.sh check | build | run | stop
+# Telemetry run: RUN_DIR=~/runs/r1 tools/vm.sh run
 set -euo pipefail
 project="$(cd "$(dirname "$0")/../project" && pwd)"
 
@@ -18,6 +19,12 @@ case "${1:-}" in
     ;;
   run)
     cd "$project"
+    # RUN_DIR=<dir> turns on telemetry: planner.jsonl and client.jsonl are written there.
+    if [ -n "${RUN_DIR:-}" ]; then
+      mkdir -p "$RUN_DIR"
+      export TELEMETRY_DIR="$RUN_DIR" PLANNER_TELEMETRY="$RUN_DIR/planner.jsonl"
+      echo "Telemetry -> $RUN_DIR"
+    fi
     pkill -x spiral_planner || true   # a stale server keeps port 4567 and old state
     if ! pgrep -f CarlaUE4 >/dev/null; then
       bash ./run_carla.sh
