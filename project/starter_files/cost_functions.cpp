@@ -44,7 +44,8 @@ double collision_circles_cost_spiral(const std::vector<PathPoint>& spiral,
 
   bool collision{false};
   auto n_circles = CIRCLE_OFFSETS.size();
-
+  // Smallest gap between any ego circle and any obstacle circle.
+  double min_clearance = std::numeric_limits<double>::infinity();
 
   for (auto wp : spiral) {
     if (collision) {
@@ -81,11 +82,21 @@ double collision_circles_cost_spiral(const std::vector<PathPoint>& spiral,
                                    circle_center_y - actor_center_y);
 
           collision = (dist < (CIRCLE_RADII[c] + CIRCLE_RADII[c2]));
+          min_clearance = std::min(
+              min_clearance, dist - (CIRCLE_RADII[c] + CIRCLE_RADII[c2]));
         }
       }
     }
   }
-  return (collision) ? COLLISION : 0.0;
+  if (collision) {
+    return COLLISION;
+  }
+  // Collision free, but add a small cost when passing close to an obstacle.
+  if (min_clearance < OBSTACLE_PROXIMITY_MARGIN) {
+    return OBSTACLE_PROXIMITY_WEIGHT *
+           (1.0 - min_clearance / OBSTACLE_PROXIMITY_MARGIN);
+  }
+  return 0.0;
 }
 
 double close_to_main_goal_cost_spiral(const std::vector<PathPoint>& spiral,

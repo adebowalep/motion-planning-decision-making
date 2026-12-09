@@ -35,6 +35,11 @@
 constexpr std::array<float, 3> CIRCLE_OFFSETS = {-1.0, 1.0, 3.0};  // m
 constexpr std::array<float, 3> CIRCLE_RADII = {1.5, 1.5, 1.5};     // m
 
+// Soft cost for collision-free paths that pass close to an obstacle. Kept small
+// so that staying near the lane centre line remains the main preference.
+constexpr double OBSTACLE_PROXIMITY_MARGIN = 1.0;  // m of circle-to-circle gap
+constexpr double OBSTACLE_PROXIMITY_WEIGHT = 0.2;  // cost at zero gap
+
 constexpr double dt = 0.05;
 // Standard deviation parameters for x, x_dot, x_double_dot
 // to generate appropriate perturbed goals. EGO REF FRAME
