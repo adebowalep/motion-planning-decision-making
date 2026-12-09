@@ -10,6 +10,45 @@
 
 #include "behavior_planner_FSM.h"
 
+#include <map>
+
+// Stop-timer bookkeeping lives here rather than in the class, so this file
+// compiles against the unmodified Udacity header. Keyed by instance.
+//
+// The timer starts once, when the CAR (not the end of the planned buffer, which
+// is the ego state passed to state_transition) is within
+// P_STOP_THRESHOLD_DISTANCE of the stop goal. If the car's position was never
+// reported, it starts on entering STOPPED, as in the original design.
+namespace {
+struct StopTimerState {
+  bool car_known = false;
+  cg::Location car_location;
+  bool timer_started = false;
+  std::chrono::time_point<std::chrono::high_resolution_clock> start;
+};
+std::map<const BehaviorPlannerFSM*, StopTimerState>& stop_timers() {
+  static std::map<const BehaviorPlannerFSM*, StopTimerState> m;
+  return m;
+}
+}  // namespace
+
+// Free functions used by main.cpp (and the tests); not part of the class.
+void fsm_set_car_location(BehaviorPlannerFSM& fsm, double x, double y) {
+  StopTimerState& st = stop_timers()[&fsm];
+  st.car_location.x = x;
+  st.car_location.y = y;
+  st.car_known = true;
+}
+double fsm_seconds_in_stopped(BehaviorPlannerFSM& fsm) {
+  auto it = stop_timers().find(&fsm);
+  if (fsm.get_active_maneuver() != STOPPED || it == stop_timers().end() ||
+      !it->second.timer_started)
+    return -1.0;
+  return std::chrono::duration<double>(
+             std::chrono::high_resolution_clock::now() - it->second.start)
+      .count();
+}
+
 State BehaviorPlannerFSM::get_closest_waypoint_goal(
     const State& ego_state, const SharedPtr<cc::Map>& map,
     const float& lookahead_distance, bool& is_goal_junction) {
@@ -189,12 +228,13 @@ State BehaviorPlannerFSM::state_transition(const State& ego_state, State goal,
       // TODO-move to STOPPED state: Now that we know we are close or at the
       // stopping point we should change state to "STOPPED"
       _active_maneuver = STOPPED;
-      // The timer starts once: here if the car's position is unknown, otherwise
-      // in the STOPPED branch when the car itself reaches the stop goal.
-      _stop_timer_started = false;
-      if (!_car_known) {
+      // Timer: see the note at the top of this file.
+      StopTimerState& st = stop_timers()[this];
+      st.timer_started = false;
+      if (!st.car_known) {
         _start_stop_time = std::chrono::high_resolution_clock::now();
-        _stop_timer_started = true;
+        st.start = _start_stop_time;
+        st.timer_started = true;
       }
       // LOG(INFO) << "BP - changing to STOPPED";
     }
@@ -205,14 +245,16 @@ State BehaviorPlannerFSM::state_transition(const State& ego_state, State goal,
     // the stop line. goal = ...;
     goal = _goal;
 
-    if (!_stop_timer_started &&
-        utils::magnitude(goal.location - _car_location) <=
+    StopTimerState& st = stop_timers()[this];
+    if (!st.timer_started &&
+        utils::magnitude(goal.location - st.car_location) <=
             P_STOP_THRESHOLD_DISTANCE) {
       _start_stop_time = std::chrono::high_resolution_clock::now();
-      _stop_timer_started = true;
+      st.start = _start_stop_time;
+      st.timer_started = true;
     }
     long long stopped_secs =
-        _stop_timer_started
+        st.timer_started
             ? std::chrono::duration_cast<std::chrono::seconds>(
                   std::chrono::high_resolution_clock::now() - _start_stop_time)
                   .count()

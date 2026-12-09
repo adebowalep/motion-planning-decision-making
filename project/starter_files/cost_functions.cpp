@@ -10,6 +10,11 @@
 
 #include "cost_functions.h"
 
+// Soft cost for collision-free paths that pass close to an obstacle. Kept small
+// so that staying near the lane centre line remains the main preference.
+constexpr double OBSTACLE_PROXIMITY_MARGIN = 1.0;  // m of circle-to-circle gap
+constexpr double OBSTACLE_PROXIMITY_WEIGHT = 0.2;  // cost at zero gap
+
 using namespace std;
 
 namespace cost_functions {

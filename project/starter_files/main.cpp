@@ -72,6 +72,10 @@ double angle_between_points(double x1, double y1, double x2, double y2){
   return atan2(y2-y1, x2-x1);
 }
 
+// Defined in behavior_planner_FSM.cpp (stop timer; kept out of the class).
+void fsm_set_car_location(BehaviorPlannerFSM& fsm, double x, double y);
+double fsm_seconds_in_stopped(BehaviorPlannerFSM& fsm);
+
 BehaviorPlannerFSM behavior_planner(
       P_LOOKAHEAD_TIME, P_LOOKAHEAD_MIN, P_LOOKAHEAD_MAX, P_SPEED_LIMIT,
       P_STOP_THRESHOLD_SPEED, P_REQ_STOPPED_TIME, P_REACTION_TIME,
@@ -151,10 +155,7 @@ void path_planner_impl(vector<double>& x_points, vector<double>& y_points, vecto
 
   // The car itself is at the start of the buffer; the ego state above is its end.
   if( !x_points.empty() ){
-    cg::Location car_loc;
-    car_loc.x = x_points.front();
-    car_loc.y = y_points.front();
-    behavior_planner.set_car_location(car_loc);
+    fsm_set_car_location(behavior_planner, x_points.front(), y_points.front());
   }
 
   goal = behavior_planner.state_transition(ego_state, goal, is_junction, tl_state);
@@ -268,7 +269,7 @@ void path_planner(vector<double>& x_points, vector<double>& y_points, vector<dou
   rec["t_sim"] = g_sim_time;
   rec["maneuver_before"] = static_cast<int>(before);
   rec["maneuver_after"] = static_cast<int>(behavior_planner.get_active_maneuver());
-  rec["stopped_for_s"] = behavior_planner.seconds_in_stopped();
+  rec["stopped_for_s"] = fsm_seconds_in_stopped(behavior_planner);
   rec["is_junction"] = is_junction;
   rec["tl_state"] = tl_state;
   rec["ego_x"] = ego_x;
