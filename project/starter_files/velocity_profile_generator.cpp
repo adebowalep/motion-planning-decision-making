@@ -246,6 +246,9 @@ std::vector<TrajectoryPoint> VelocityProfileGenerator::nominal_trajectory(
     const std::vector<PathPoint>& spiral, const double& start_speed,
     double const& desired_speed) const {
   std::vector<TrajectoryPoint> trajectory;
+  if (spiral.empty()) {
+    return trajectory;
+  }
   double accel_distance;
 
   // LOG(INFO) << "MAX_ACCEL: " << _a_max;
@@ -329,7 +332,9 @@ std::vector<TrajectoryPoint> VelocityProfileGenerator::nominal_trajectory(
   auto i = spiral.size() - 1;
   TrajectoryPoint traj_point;
   traj_point.path_point = spiral[i];
-  traj_point.v = desired_speed;
+  // If the path ended before the speed ramp did, keep the speed actually
+  // reachable instead of jumping to the target on the last point.
+  traj_point.v = (ramp_end_index == i) ? vi : desired_speed;
   traj_point.relative_time = time;
   trajectory.push_back(traj_point);
   // LOG(INFO) << i << "- x: " << traj_point.path_point.x
@@ -362,7 +367,9 @@ double VelocityProfileGenerator::calc_distance(const double& v_i,
     // v_i (initial velocity) to v_f (final velocity) at a constant
     // acceleration/deceleration "a". HINT look at the description of this
     // function. Make sure you handle div by 0
-    d = 0;  // <- Update
+    // v_f^2 = v_i^2 + 2 * a * d, solved for d. "a" is signed: negative when
+    // braking.
+    d = (v_f * v_f - v_i * v_i) / (2.0 * a);
   }
   return d;
 }
@@ -385,7 +392,7 @@ double VelocityProfileGenerator::calc_final_speed(const double& v_i,
   // and make v_f = 0 in that case. If the discriminant is inf or nan return
   // infinity
 
-  double disc = 0;  // <- Fix this
+  double disc = v_i * v_i + 2.0 * a * d;
   if (disc <= 0.0) {
     v_f = 0.0;
   } else if (disc == std::numeric_limits<double>::infinity() ||
