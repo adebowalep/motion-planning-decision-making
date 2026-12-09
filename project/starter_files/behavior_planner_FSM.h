@@ -53,6 +53,13 @@ class BehaviorPlannerFSM {
 
   std::chrono::time_point<std::chrono::high_resolution_clock> _start_stop_time;
 
+  // The stop timer starts when the CAR (not the end of the planned buffer) is
+  // within P_STOP_THRESHOLD_DISTANCE of the stop goal. If the caller never
+  // reports the car's location, the timer starts on entering STOPPED, as before.
+  bool _car_known{false};
+  cg::Location _car_location;
+  bool _stop_timer_started{false};
+
   Maneuver _active_maneuver{FOLLOW_LANE};
   State _goal;
 
@@ -91,9 +98,16 @@ class BehaviorPlannerFSM {
   Maneuver get_active_maneuver() { return _active_maneuver; };
 
   // Wall-clock seconds since STOPPED was entered, or -1 when not stopped.
-  // Read-only; used for telemetry.
+  // Where the car itself is (the start of the buffered path), as opposed to the
+  // end of it, which is what state_transition() receives as the ego state.
+  void set_car_location(const cg::Location& loc) {
+    _car_location = loc;
+    _car_known = true;
+  }
+
+  // Read-only; used for telemetry. -1 while not STOPPED or before the timer starts.
   double seconds_in_stopped() const {
-    if (_active_maneuver != STOPPED) return -1.0;
+    if (_active_maneuver != STOPPED || !_stop_timer_started) return -1.0;
     return std::chrono::duration<double>(
                std::chrono::high_resolution_clock::now() - _start_stop_time)
         .count();

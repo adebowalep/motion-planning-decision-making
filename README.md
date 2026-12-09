@@ -48,7 +48,7 @@ cars, are in [docs/evidence](docs/evidence).
 - Motion planner: seven cubic-spiral candidate paths per cycle, 20 points each,
   velocity profile per path, collision check with a circle model, lowest-cost
   selection.
-- About 880 unit checks and a closed-loop surrogate simulation that run without CARLA,
+- About 885 unit checks and a closed-loop surrogate simulation that run without CARLA,
   also in GitHub Actions.
 - Telemetry and analysis tools that turn a CARLA run into a measured summary.
 
@@ -72,9 +72,11 @@ Read this table with its caveats:
 
 - The car is teleported with physics off, so zero collision events is not proof
   of clearance and speeds are commanded, not measured.
-- The planner holds `STOPPED` for 5 s but the car is at rest for only 3.2 to
-  4.1 s, because the stop timer starts when the end of the planned buffer reaches
-  the stop point, before the car does.
+- In both runs the planner held `STOPPED` for 5 s but the car was at rest for
+  only 3.2 to 4.1 s, because the stop timer started when the end of the planned
+  buffer reached the stop point, before the car did. The timer now starts when
+  the car itself arrives (unit-tested and surrogate-tested, **not yet re-run in
+  CARLA**).
 - Both runs end in the same deadlock: after junction 172 the planner cannot find
   a path to a goal behind and to the left of the car.
 
@@ -189,7 +191,7 @@ Three kinds of evidence, kept apart on purpose.
 tests/run_tests.sh
 ```
 
-About 880 checks, 0 failures (the count varies by one or two with timing): FSM transitions, goal retention, the 0.8 m boundary, a
+About 885 checks, 0 failures (the count varies by one or two with timing): FSM transitions, goal retention, the 0.8 m boundary, a
 5 s stop with continuous updates, red-light hold, symmetric offsets at five
 headings, spiral validity, profile limits, circle placement and clearance,
 centre preference, empty, failed and all-colliding candidates, obstacle
@@ -203,8 +205,8 @@ client's movement and junction logic on an ideal straight road, calling the real
 |---|---|
 | Unobstructed, heading 0 | 135 m, 0.00 m off centre |
 | Three parked cars, headings 0, 45, 90, 180, 270 (obstacle yaw sent) | all passed, smallest circle gap +0.34 m (also in true geometry), up to 2.28 m off centre |
-| Two junctions | 2 stops, 5.07 s, within 0.01 m of the junction entry |
-| Cars and junctions, heading 180 | all passed, 2 stops, 5.11 s |
+| Two junctions | 2 stops, 5.45 s entry to resume (includes the car's arrival), within 0.01 m of the junction entry |
+| Cars and junctions, heading 180 | all passed, 2 stops, 5.45 s |
 | `LEGACY`, no yaw sent, heading 180 | passes by the planner's own model, but **-0.16 m** in true geometry |
 | `LEGACY`, no yaw sent, heading 90 | stops safely and never passes (1311 hold cycles) |
 
@@ -259,7 +261,7 @@ upgrade it. `tools/vm.sh stop` stops CARLA and the planner.
 ## Limitations
 
 - **Deadlock at the end of the route** in both CARLA runs (see Results).
-- **Stop duration:** the car is at rest for less than 5 s (see Results). Not changed.
+- **Stop duration:** fixed in code so the 5 s starts when the car arrives, but not yet re-measured in CARLA (see Results).
 - Obstacle heading is the spawn heading; static obstacles only; no prediction,
   no car following (`FOLLOW_VEHICLE` was deliberately not attempted).
 - Circle offsets are not centred on the car, which adds margin in front.

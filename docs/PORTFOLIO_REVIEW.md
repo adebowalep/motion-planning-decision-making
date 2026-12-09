@@ -30,7 +30,7 @@ the validation phase.
   origin immediately; the README says so first.
 - **The car deadlocks at the end of the route** and the cause is only partly
   understood (the waypoint jump is observed, not isolated).
-- **The stop requirement is met by the planner, not by the car** (see above).
+- **The stop timer was fixed after the CARLA runs** and has not been re-measured in CARLA.
 - **Narrow scenario.** One map, one route, three parallel parked cars; the
   CARLA runs cannot exercise obstacle heading, red lights or dynamic obstacles.
 - **Video.** The recording starts with the terminal in front and does not show
@@ -58,8 +58,7 @@ the validation phase.
 
 1. Decide the licence question; then decide public or private.
 2. Re-record the full route with the simulator window in front.
-3. Make the stop timer depend on the car's own position and re-run, if the
-   "car waits 5 s at the line" reading is wanted.
+3. Re-run CARLA to measure the car-at-rest time with the fixed stop timer.
 4. Isolate the end-of-route goal jump and make the planner recover.
 5. Add a scenario with an obstacle that is not parallel to the road, and one
    with a red light that is not forced green.

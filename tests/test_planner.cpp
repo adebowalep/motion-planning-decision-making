@@ -113,6 +113,31 @@ static void test_fsm() {
   CHECK_TRUE(bp2.get_active_maneuver() == STOPPED);
   bp2.state_transition(State(), State(), junction, "Green");
   CHECK_TRUE(bp2.get_active_maneuver() == FOLLOW_LANE);
+  // The timer must start when the CAR reaches the stop goal, not when the end of
+  // the planned buffer does. Car far away: STOPPED is entered but the clock waits.
+  {
+    auto bp3 = make_bp();
+    junction = true;
+    State stop3 = bp3.state_transition(State(), make_state(10, 0, 0), junction, "none");
+    junction = false;
+    cg::Location far_car; far_car.x = stop3.location.x - 6.0; far_car.y = stop3.location.y;
+    bp3.set_car_location(far_car);
+    bp3.state_transition(stop3, State(), junction, "none");   // buffer end at the goal
+    CHECK_TRUE(bp3.get_active_maneuver() == STOPPED);
+    CHECK_TRUE(bp3.seconds_in_stopped() < 0);                 // timer not started
+    std::this_thread::sleep_for(std::chrono::milliseconds(5200));
+    bp3.state_transition(State(), State(), junction, "none");
+    CHECK_TRUE(bp3.get_active_maneuver() == STOPPED);         // 5 s passed, car not there: no resume
+    cg::Location near_car; near_car.x = stop3.location.x - 0.3; near_car.y = stop3.location.y;
+    bp3.set_car_location(near_car);
+    bp3.state_transition(State(), State(), junction, "none");
+    CHECK_TRUE(bp3.get_active_maneuver() == STOPPED);
+    double s0 = bp3.seconds_in_stopped();
+    CHECK_TRUE(s0 >= 0 && s0 < 0.5);                          // started once, now
+    std::this_thread::sleep_for(std::chrono::milliseconds(5100));
+    bp3.state_transition(State(), State(), junction, "none");
+    CHECK_TRUE(bp3.get_active_maneuver() == FOLLOW_LANE);
+  }
 }
 
 static void test_served_junction() {

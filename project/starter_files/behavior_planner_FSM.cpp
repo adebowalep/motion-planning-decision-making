@@ -189,8 +189,13 @@ State BehaviorPlannerFSM::state_transition(const State& ego_state, State goal,
       // TODO-move to STOPPED state: Now that we know we are close or at the
       // stopping point we should change state to "STOPPED"
       _active_maneuver = STOPPED;
-      // Recorded once, on entry. The STOPPED branch only reads it.
-      _start_stop_time = std::chrono::high_resolution_clock::now();
+      // The timer starts once: here if the car's position is unknown, otherwise
+      // in the STOPPED branch when the car itself reaches the stop goal.
+      _stop_timer_started = false;
+      if (!_car_known) {
+        _start_stop_time = std::chrono::high_resolution_clock::now();
+        _stop_timer_started = true;
+      }
       // LOG(INFO) << "BP - changing to STOPPED";
     }
   } else if (_active_maneuver == STOPPED) {
@@ -200,10 +205,18 @@ State BehaviorPlannerFSM::state_transition(const State& ego_state, State goal,
     // the stop line. goal = ...;
     goal = _goal;
 
+    if (!_stop_timer_started &&
+        utils::magnitude(goal.location - _car_location) <=
+            P_STOP_THRESHOLD_DISTANCE) {
+      _start_stop_time = std::chrono::high_resolution_clock::now();
+      _stop_timer_started = true;
+    }
     long long stopped_secs =
-        std::chrono::duration_cast<std::chrono::seconds>(
-            std::chrono::high_resolution_clock::now() - _start_stop_time)
-            .count();
+        _stop_timer_started
+            ? std::chrono::duration_cast<std::chrono::seconds>(
+                  std::chrono::high_resolution_clock::now() - _start_stop_time)
+                  .count()
+            : 0;
     // LOG(INFO) << "BP- Stopped for " << stopped_secs << " secs";
 
     if (stopped_secs >= _req_stop_time && tl_state.compare("Red") != 0) {

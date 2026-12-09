@@ -64,12 +64,14 @@ The rubric asks for the car to stop and then continue. The project's choice is a
   stop goal, while the car is still driving through the points already buffered
   ahead of that end. So the planner holds for 5 s, but the car arrives at the
   line after the timer has started.
-  Whether this matters depends on the reading of the requirement: it satisfies
-  "the planner stays in `STOPPED` for 5 s" and does not satisfy "the car waits 5 s
-  at the line". A fix is easy (start the timer when the car's own position is
-  within the threshold) but was **not made**: it changes behaviour that the
-  rubric criteria and the unit tests currently describe, and the question of
-  which reading is intended belongs to the project owner.
+  **Fix (made after both runs):** the planner now starts the timer when the
+  car's own position (the start of the buffered path) is within 0.8 m of the stop
+  goal, instead of when the buffer end is. It is covered by a unit test (car
+  far away: no timer and no resume after 5 s; car arrives: timer starts once and
+  resumes after 5 s) and by the surrogate (stop now measured entry-to-resume
+  5.45 s, which includes the car's arrival). **It has not been re-run in CARLA**,
+  so the table above describes the code before the fix and the car-at-rest time
+  after the fix is unmeasured.
 - The simulator's `get_waypoint()` turns a red light green while the car is in
   `DECEL_TO_STOP` or `STOPPED`, so the red-light branch is not exercised. One
   cycle in each run reported `Red`; no cycle held the car because of it.

@@ -149,6 +149,14 @@ void path_planner_impl(vector<double>& x_points, vector<double>& y_points, vecto
 
   Maneuver behavior = behavior_planner.get_active_maneuver();
 
+  // The car itself is at the start of the buffer; the ego state above is its end.
+  if( !x_points.empty() ){
+    cg::Location car_loc;
+    car_loc.x = x_points.front();
+    car_loc.y = y_points.front();
+    behavior_planner.set_car_location(car_loc);
+  }
+
   goal = behavior_planner.state_transition(ego_state, goal, is_junction, tl_state);
   g_goal_x = goal.location.x;
   g_goal_y = goal.location.y;

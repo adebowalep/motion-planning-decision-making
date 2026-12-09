@@ -12,7 +12,7 @@ The rubric asks for completed `TODO`s and graphical sketches. It does not ask
 for a simulator run, so the CARLA data is additional evidence, not a rubric
 requirement.
 
-Legend: **U** = `tests/test_planner.cpp` (unit checks, about 880 pass), **S** =
+Legend: **U** = `tests/test_planner.cpp` (unit checks, about 885 pass), **S** =
 surrogate simulation (`tests/closed_loop_sim.cpp`, not CARLA), **C** = CARLA
 telemetry (`reports/carla/`), **V** = visual evidence (`docs/evidence/`,
 `docs/assets/`).
@@ -27,7 +27,7 @@ telemetry (`reports/carla/`), **V** = visual evidence (`docs/evidence/`,
 | Same goal kept in `DECEL_TO_STOP` and `STOPPED` | `state_transition` | Implemented | U |
 | Distance, not speed, tests arrival (`<= P_STOP_THRESHOLD_DISTANCE`) | `state_transition` | Verified | U (boundary tested); C: in all 14 stops the car came to rest 0.32 to 0.56 m from the planner's stop goal |
 | `DECEL_TO_STOP` → `STOPPED` → `FOLLOW_LANE` | `state_transition` | Verified | C: 7 complete cycles per run, no junction stopped twice, timer started once per stop; V: HUD frames |
-| Stop duration | `P_REQ_STOPPED_TIME` = 5 s | Verified for the planner, **not** for the car at rest | C: planner hold 5.03 to 5.40 s. The car is at rest for 3.2 to 4.1 s, see `SIMULATOR_EVALUATION.md` |
+| Stop duration | `P_REQ_STOPPED_TIME` = 5 s | Planner hold verified in CARLA; car-at-rest fix implemented, **not yet re-run in CARLA** | C (before the fix): planner hold 5.03 to 5.40 s, car at rest 3.2 to 4.1 s. U and S after the fix. See `SIMULATOR_EVALUATION.md` |
 | Red light prevents leaving `STOPPED` | `state_transition` | Implemented | U. **Not exercised in CARLA**: the client forces red to green while waiting |
 
 ## 2. Trajectory generation (spiral paths and velocity profiles)
@@ -65,4 +65,4 @@ telemetry (`reports/carla/`), **V** = visual evidence (`docs/evidence/`,
   turning.
 - Heading-dependent behaviour was found wrong in the surrogate and fixed; the
   CARLA scenario has all three parked cars parallel to the road.
-- The 5 s requirement is met by the planner's state, not by the car's rest time.
+- The 5 s timer now starts when the car arrives (unit- and surrogate-tested); the CARLA runs predate that change.
