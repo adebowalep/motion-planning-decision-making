@@ -211,23 +211,27 @@ class World(object):
         blue = carla.Color(r=0, g=0, b=255)
         green = carla.Color(r=0, g=255, b=0)
         red = carla.Color(r=255, g=0, b=0)
-        for i in range(len(spirals_x)):
+        # The websocket thread swaps in new spiral lists at any moment, so draw
+        # from one snapshot. Reading the globals directly raised IndexError
+        # when the spiral count dropped mid-draw, which stopped the simulation.
+        sp_x, sp_y, sp_v, sp_idx = spirals_x, spirals_y, spirals_v, spiral_idx
+        for i in range(min(len(sp_x), len(sp_y), len(sp_v))):
             previous_index = 0
             previous_speed = 0
             start = carla.Transform()
             end = carla.Transform()
             color = blue
-            if i == spiral_idx[-1]:
+            if sp_idx and i == sp_idx[-1]:
                 color = green
-            elif i in spiral_idx[:-1]:
+            elif i in sp_idx[:-1]:
                 color = red
-            for index in range(1, len(spirals_x[i])):
-                start.location.x = spirals_x[i][previous_index]
-                start.location.y = spirals_y[i][previous_index]
-                end.location.x = spirals_x[i][index]
-                end.location.y = spirals_y[i][index]
-                start.location.z = height_plot_scale * spirals_v[i][previous_index] + height_plot_offset + _road_height
-                end.location.z =  height_plot_scale * spirals_v[i][index] + height_plot_offset + _road_height
+            for index in range(1, min(len(sp_x[i]), len(sp_y[i]), len(sp_v[i]))):
+                start.location.x = sp_x[i][previous_index]
+                start.location.y = sp_y[i][previous_index]
+                end.location.x = sp_x[i][index]
+                end.location.y = sp_y[i][index]
+                start.location.z = height_plot_scale * sp_v[i][previous_index] + height_plot_offset + _road_height
+                end.location.z =  height_plot_scale * sp_v[i][index] + height_plot_offset + _road_height
                 self.world.debug.draw_line(start.location, end.location, 0.1, color, .1)
                 previous_index = index  
 
