@@ -47,7 +47,7 @@ cars, are in [docs/evidence](docs/evidence).
 - Motion planner: seven cubic-spiral candidate paths per cycle, 20 points each,
   velocity profile per path, collision check with a circle model, lowest-cost
   selection.
-- 878 unit checks and a closed-loop surrogate simulation that run without CARLA,
+- about 880 unit checks and a closed-loop surrogate simulation that run without CARLA,
   also in GitHub Actions.
 - Telemetry and analysis tools that turn a CARLA run into a measured summary.
 
@@ -188,7 +188,7 @@ Three kinds of evidence, kept apart on purpose.
 tests/run_tests.sh
 ```
 
-878 checks, 0 failures: FSM transitions, goal retention, the 0.8 m boundary, a
+about 880 checks, 0 failures (the count varies by one or two with timing): FSM transitions, goal retention, the 0.8 m boundary, a
 5 s stop with continuous updates, red-light hold, symmetric offsets at five
 headings, spiral validity, profile limits, circle placement and clearance,
 centre preference, empty, failed and all-colliding candidates, obstacle

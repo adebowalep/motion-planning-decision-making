@@ -12,7 +12,7 @@ The rubric asks for completed `TODO`s and graphical sketches. It does not ask
 for a simulator run, so the CARLA data is additional evidence, not a rubric
 requirement.
 
-Legend: **U** = `tests/test_planner.cpp` (unit checks, 878 pass), **S** =
+Legend: **U** = `tests/test_planner.cpp` (unit checks, about 880 pass), **S** =
 surrogate simulation (`tests/closed_loop_sim.cpp`, not CARLA), **C** = CARLA
 telemetry (`reports/carla/`), **V** = visual evidence (`docs/evidence/`,
 `docs/assets/`).
