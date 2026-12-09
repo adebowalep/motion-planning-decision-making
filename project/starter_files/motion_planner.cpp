@@ -210,11 +210,11 @@ std::vector<std::vector<PathPoint>> MotionPlanner::generate_spirals(
     end.ddkappa = 0.0;
 
     if (_cubic_spiral.GenerateSpiral(start, end)) {
-      std::vector<PathPoint>* spiral = new std::vector<PathPoint>;
-      auto ok = _cubic_spiral.GetSampledSpiral(P_NUM_POINTS_IN_SPIRAL, spiral);
-      if (ok && valid_spiral(*spiral, goal)) {
+      std::vector<PathPoint> spiral;
+      auto ok = _cubic_spiral.GetSampledSpiral(P_NUM_POINTS_IN_SPIRAL, &spiral);
+      if (ok && valid_spiral(spiral, goal)) {
         // LOG(INFO) << "Spiral Valid ";
-        spirals.push_back(*spiral);
+        spirals.push_back(spiral);
       } else {
         // LOG(INFO) << "Spiral Invalid ";
       }
@@ -228,6 +228,9 @@ std::vector<std::vector<PathPoint>> MotionPlanner::generate_spirals(
 bool MotionPlanner::valid_spiral(const std::vector<PathPoint>& spiral,
                                  const State& offset_goal) {
   auto n = spiral.size();
+  if (n < 2) {
+    return false;
+  }
   auto delta_x = (offset_goal.location.x - spiral[n - 1].x);
   auto delta_y = (offset_goal.location.y - spiral[n - 1].y);
   auto dist = std::sqrt((delta_x * delta_x) + (delta_y * delta_y));
